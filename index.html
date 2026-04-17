@@ -4,35 +4,122 @@
   <meta charset="UTF-8">
   <title>Finanzierungsplan</title>
   <style>
-    body { margin: 0; background: #f0f0f0; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: #f0f0f0; display: flex; flex-direction: column; height: 100vh; }
 
+    /* ── Toolbar ── */
     #toolbar {
-      position: sticky;
-      top: 0;
-      z-index: 10;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       gap: 8px;
       padding: 8px 16px;
       background: #e0e0e0;
       border-bottom: 1px solid #bbb;
+      z-index: 10;
     }
     #toolbar button {
-      width: 32px;
       height: 32px;
-      font-size: 18px;
-      line-height: 1;
+      min-width: 32px;
+      padding: 0 8px;
+      font-size: 16px;
       border: 1px solid #aaa;
       border-radius: 4px;
       background: white;
       cursor: pointer;
     }
     #toolbar button:hover { background: #f5f5f5; }
+    #toolbar button.active { background: #d0e8ff; border-color: #69a; }
     #zoom-label { font-family: Arial, sans-serif; font-size: 13px; color: #333; min-width: 40px; text-align: center; }
+    .sep { width: 1px; height: 24px; background: #bbb; margin: 0 4px; }
 
-    #scroll-area { overflow: auto; padding: 20px; }
+    /* ── Main area: SVG + Editor side by side ── */
+    #main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    #scroll-area {
+      flex: 1;
+      overflow: auto;
+      padding: 20px;
+    }
     #app { background: white; display: inline-block; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
     #app svg { display: block; }
+
+    /* ── Editor panel ── */
+    #editor-panel {
+      flex-shrink: 0;
+      width: 360px;
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid #bbb;
+      background: #fafafa;
+      transition: width 0.2s ease;
+      overflow: hidden;
+      position: relative;
+    }
+    #editor-panel.collapsed { width: 0; border-left: none; }
+    #editor-panel.resizing  { transition: none; }
+
+    #resize-handle {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 5px;
+      cursor: ew-resize;
+      background: transparent;
+    }
+    #resize-handle:hover, #editor-panel.resizing #resize-handle {
+      background: #4472C4;
+      opacity: 0.4;
+    }
+
+    #editor-panel h3 {
+      margin: 0;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-family: Arial, sans-serif;
+      background: #e8e8e8;
+      border-bottom: 1px solid #ccc;
+    }
+
+    #editor-textarea {
+      flex: 1;
+      width: 100%;
+      padding: 10px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      border: none;
+      outline: none;
+      resize: none;
+      background: #fafafa;
+      line-height: 1.5;
+    }
+
+    #editor-footer {
+      padding: 8px 10px;
+      border-top: 1px solid #ccc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #btn-apply {
+      padding: 5px 14px;
+      font-size: 13px;
+      background: #4472C4;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    #btn-apply:hover { background: #335fa8; }
+    #editor-error {
+      font-size: 11px;
+      color: #c00;
+      font-family: Arial, sans-serif;
+      flex: 1;
+    }
   </style>
 </head>
 <body>
@@ -41,54 +128,129 @@
   <button id="btn-out" title="Verkleinern">−</button>
   <span id="zoom-label">100%</span>
   <button id="btn-in"  title="Vergrößern">+</button>
-  <button id="btn-reset" title="Zurücksetzen" style="width:auto;padding:0 10px;font-size:13px;">↺</button>
+  <button id="btn-reset" title="Zurücksetzen">↺</button>
+  <div class="sep"></div>
+  <button id="btn-editor" title="Daten-Editor ein-/ausblenden">{ }</button>
 </div>
 
-<div id="scroll-area">
-  <div id="app"></div>
+<div id="main">
+  <div id="scroll-area">
+    <div id="app"></div>
+  </div>
+
+  <div id="editor-panel" class="collapsed">
+    <div id="resize-handle"></div>
+    <h3>Daten (JSON)</h3>
+    <textarea id="editor-textarea" spellcheck="false"></textarea>
+    <div id="editor-footer">
+      <button id="btn-apply">Übernehmen</button>
+      <span id="editor-error"></span>
+    </div>
+  </div>
 </div>
 
 <script type="module">
   import { render } from './render.js';
 
+  let currentData = null;
+
   fetch('data.json')
     .then(r => r.json())
     .then(data => {
-      document.getElementById('app').innerHTML = render(data);
+      currentData = data;
+      applyData(data);
       initZoom();
     })
     .catch(err => { document.getElementById('app').textContent = 'Fehler beim Laden: ' + err.message; });
 
-  function initZoom() {
+  function applyData(data) {
+    document.getElementById('app').innerHTML = render(data);
+    document.getElementById('editor-textarea').value = JSON.stringify(data, null, 2);
+    document.getElementById('editor-error').textContent = '';
+    reinitZoom();
+  }
+
+  // ── Zoom ──
+  let zoomState = { zoom: 1.0 };
+
+  function reinitZoom() {
     const svg = document.querySelector('#app svg');
+    if (!svg) return;
     const naturalW = parseFloat(svg.getAttribute('width'));
     const naturalH = parseFloat(svg.getAttribute('height'));
-    let zoom = 1.0;
-    const STEP = 0.15;
-    const MIN = 0.25;
-    const MAX = 4.0;
+    zoomState.naturalW = naturalW;
+    zoomState.naturalH = naturalH;
+    applyZoom();
+  }
 
-    function applyZoom() {
-      svg.style.width  = (naturalW * zoom).toFixed(0) + 'px';
-      svg.style.height = (naturalH * zoom).toFixed(0) + 'px';
-      document.getElementById('zoom-label').textContent = Math.round(zoom * 100) + '%';
-    }
+  function applyZoom() {
+    const svg = document.querySelector('#app svg');
+    if (!svg) return;
+    const { zoom, naturalW, naturalH } = zoomState;
+    svg.style.width  = (naturalW * zoom).toFixed(0) + 'px';
+    svg.style.height = (naturalH * zoom).toFixed(0) + 'px';
+    document.getElementById('zoom-label').textContent = Math.round(zoom * 100) + '%';
+  }
 
+  function initZoom() {
+    reinitZoom();
+    const STEP = 0.15, MIN = 0.25, MAX = 4.0;
     document.getElementById('btn-in').addEventListener('click', () => {
-      zoom = Math.min(MAX, parseFloat((zoom + STEP).toFixed(2)));
+      zoomState.zoom = Math.min(MAX, parseFloat((zoomState.zoom + STEP).toFixed(2)));
       applyZoom();
     });
     document.getElementById('btn-out').addEventListener('click', () => {
-      zoom = Math.max(MIN, parseFloat((zoom - STEP).toFixed(2)));
+      zoomState.zoom = Math.max(MIN, parseFloat((zoomState.zoom - STEP).toFixed(2)));
       applyZoom();
     });
     document.getElementById('btn-reset').addEventListener('click', () => {
-      zoom = 1.0;
+      zoomState.zoom = 1.0;
       applyZoom();
     });
-
-    applyZoom();
   }
+
+  // ── Resize handle ──
+  {
+    const panel  = document.getElementById('editor-panel');
+    const handle = document.getElementById('resize-handle');
+    let startX, startW;
+
+    handle.addEventListener('mousedown', e => {
+      startX = e.clientX;
+      startW = panel.offsetWidth;
+      panel.classList.add('resizing');
+      e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', e => {
+      if (!panel.classList.contains('resizing')) return;
+      const delta = startX - e.clientX;
+      panel.style.width = Math.max(200, Math.min(800, startW + delta)) + 'px';
+    });
+
+    document.addEventListener('mouseup', () => {
+      panel.classList.remove('resizing');
+    });
+  }
+
+  // ── Editor ──
+  document.getElementById('btn-editor').addEventListener('click', () => {
+    const panel = document.getElementById('editor-panel');
+    const btn   = document.getElementById('btn-editor');
+    const open  = panel.classList.toggle('collapsed');
+    btn.classList.toggle('active', !open);
+  });
+
+  document.getElementById('btn-apply').addEventListener('click', () => {
+    const raw = document.getElementById('editor-textarea').value;
+    try {
+      const data = JSON.parse(raw);
+      currentData = data;
+      applyData(data);
+    } catch (e) {
+      document.getElementById('editor-error').textContent = 'Ungültiges JSON: ' + e.message;
+    }
+  });
 </script>
 </body>
 </html>
