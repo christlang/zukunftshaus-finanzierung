@@ -133,6 +133,8 @@ export function render(data) {
       const l2 = esc(`Zinssatz: ${fmtZins(fin.zins)}`);
       const cx = col.x + col.w / 2;
       const cy = blockY + bh / 2;
+      const hasLinks = fin.links && fin.links.length > 0;
+      const linksAttr = hasLinks ? ` data-links="${esc(JSON.stringify(fin.links))}"` : '';
 
       if (bh >= 44 && col.w >= 80) {
         out.push(`<text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" fill="#1a1a1a" font-family="Arial,sans-serif">${l1}</text>`);
@@ -140,7 +142,6 @@ export function render(data) {
       } else if (bh >= CALLOUT_MIN_HEIGHT && col.w >= 80) {
         out.push(`<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" fill="#1a1a1a" font-family="Arial,sans-serif">${l1}</text>`);
       } else {
-        // Block too small for inline text → callout
         callouts.push({
           naturalY: cy,
           blockLeftX: col.x,
@@ -148,7 +149,17 @@ export function render(data) {
           side,
           l1: `${fin.name}: ${fmtBetrag(fin.betrag)} (~${pct}\u00a0%)`,
           l2: `Zinssatz: ${fmtZins(fin.zins)}`,
+          links: fin.links || [],
         });
+      }
+
+      if (hasLinks && bh >= 16) {
+        const bx = (col.x + col.w - 10).toFixed(1);
+        const by = (blockY + 10).toFixed(1);
+        out.push(`<g class="link-badge"${linksAttr} style="cursor:pointer;">`);
+        out.push(`<circle cx="${bx}" cy="${by}" r="7" fill="rgba(255,255,255,0.85)" stroke="rgba(0,0,0,0.25)" stroke-width="0.8"/>`);
+        out.push(`<text x="${bx}" y="${by}" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="bold" fill="#336" font-family="Arial,sans-serif">?</text>`);
+        out.push(`</g>`);
       }
 
       blockY += bh;
@@ -223,17 +234,29 @@ export function render(data) {
   for (const c of rightCallouts) {
     const anchorX = (W - MX + ANCHOR_OFFSET).toFixed(1);
     const labelX  = W - MX + ANCHOR_OFFSET + TEXT_OFFSET;
+    const linksAttr = c.links && c.links.length > 0 ? ` data-links="${esc(JSON.stringify(c.links))}"` : '';
     out.push(`<path d="M ${c.blockRightX.toFixed(1)},${c.naturalY.toFixed(1)} H ${anchorX} L ${anchorX},${c.displayY.toFixed(1)}" fill="none" stroke="#888" stroke-width="0.8"/>`);
     out.push(`<text x="${labelX}" y="${(c.displayY - 7).toFixed(1)}" dominant-baseline="middle" font-size="10" fill="#1a1a1a" font-family="Arial,sans-serif">${esc(c.l1)}</text>`);
     out.push(`<text x="${labelX}" y="${(c.displayY + 7).toFixed(1)}" dominant-baseline="middle" font-size="10" fill="#555" font-family="Arial,sans-serif">${esc(c.l2)}</text>`);
+    if (linksAttr) {
+      const bx = (W - MX + ANCHOR_OFFSET + TEXT_OFFSET - 8).toFixed(1);
+      const by = (c.displayY - 20).toFixed(1);
+      out.push(`<g class="link-badge"${linksAttr} style="cursor:pointer;"><circle cx="${bx}" cy="${by}" r="7" fill="rgba(255,255,255,0.85)" stroke="rgba(0,0,0,0.25)" stroke-width="0.8"/><text x="${bx}" y="${by}" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="bold" fill="#336" font-family="Arial,sans-serif">?</text></g>`);
+    }
   }
 
   for (const c of leftCallouts) {
     const anchorX = (MX - ANCHOR_OFFSET).toFixed(1);
     const labelX  = MX - ANCHOR_OFFSET - TEXT_OFFSET;
+    const linksAttr = c.links && c.links.length > 0 ? ` data-links="${esc(JSON.stringify(c.links))}"` : '';
     out.push(`<path d="M ${c.blockLeftX.toFixed(1)},${c.naturalY.toFixed(1)} H ${anchorX} L ${anchorX},${c.displayY.toFixed(1)}" fill="none" stroke="#888" stroke-width="0.8"/>`);
     out.push(`<text x="${labelX}" y="${(c.displayY - 7).toFixed(1)}" text-anchor="end" dominant-baseline="middle" font-size="10" fill="#1a1a1a" font-family="Arial,sans-serif">${esc(c.l1)}</text>`);
     out.push(`<text x="${labelX}" y="${(c.displayY + 7).toFixed(1)}" text-anchor="end" dominant-baseline="middle" font-size="10" fill="#555" font-family="Arial,sans-serif">${esc(c.l2)}</text>`);
+    if (linksAttr) {
+      const bx = (MX - ANCHOR_OFFSET - TEXT_OFFSET + 8).toFixed(1);
+      const by = (c.displayY - 20).toFixed(1);
+      out.push(`<g class="link-badge"${linksAttr} style="cursor:pointer;"><circle cx="${bx}" cy="${by}" r="7" fill="rgba(255,255,255,0.85)" stroke="rgba(0,0,0,0.25)" stroke-width="0.8"/><text x="${bx}" y="${by}" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="bold" fill="#336" font-family="Arial,sans-serif">?</text></g>`);
+    }
   }
 
   // Footer

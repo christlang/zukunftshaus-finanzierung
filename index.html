@@ -120,9 +120,38 @@
       font-family: Arial, sans-serif;
       flex: 1;
     }
+
+    /* ── Link popover ── */
+    #link-popover {
+      position: fixed;
+      display: none;
+      background: white;
+      border: 1px solid #aaa;
+      border-radius: 5px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+      padding: 8px 12px;
+      z-index: 100;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      min-width: 180px;
+      max-width: 320px;
+    }
+    #link-popover ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    #link-popover li { padding: 3px 0; }
+    #link-popover a {
+      color: #2255aa;
+      text-decoration: none;
+    }
+    #link-popover a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
+
+<div id="link-popover"><ul id="link-list"></ul></div>
 
 <div id="toolbar">
   <button id="btn-out" title="Verkleinern">−</button>
@@ -251,6 +280,40 @@
       document.getElementById('editor-error').textContent = 'Ungültiges JSON: ' + e.message;
     }
   });
+
+  // ── Link-badge popover ──
+  const popover  = document.getElementById('link-popover');
+  const linkList = document.getElementById('link-list');
+  let hideTimer  = null;
+
+  function showPopover(badge, x, y) {
+    clearTimeout(hideTimer);
+    const links = JSON.parse(badge.dataset.links || '[]');
+    linkList.innerHTML = links.map(l =>
+      `<li><a href="${l.url}" target="_blank" rel="noopener">${l.titel}</a></li>`
+    ).join('');
+    popover.style.left = x + 'px';
+    popover.style.top  = y + 'px';
+    popover.style.display = 'block';
+  }
+
+  function scheduleHide() {
+    hideTimer = setTimeout(() => { popover.style.display = 'none'; }, 200);
+  }
+
+  popover.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+  popover.addEventListener('mouseleave', scheduleHide);
+
+  document.getElementById('app').addEventListener('mouseenter', e => {
+    const badge = e.target.closest('.link-badge');
+    if (!badge) return;
+    const rect = badge.getBoundingClientRect();
+    showPopover(badge, rect.right + 6, rect.top);
+  }, true);
+
+  document.getElementById('app').addEventListener('mouseleave', e => {
+    if (e.target.closest('.link-badge')) scheduleHide();
+  }, true);
 </script>
 </body>
 </html>
