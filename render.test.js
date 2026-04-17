@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { esc, fmtBetrag, fmtZins, lighten, avgZins, render } from './render.js';
+import { esc, fmtBetrag, fmtZins, lighten, avgZins, spreadCallouts, render } from './render.js';
 
 const NBSP = '\u00a0';
 const EUR = '\u20ac';
@@ -104,11 +104,34 @@ const BEISPIELDATEN = {
   ],
 };
 
+test('spreadCallouts: einzelner Eintrag bleibt an seiner natürlichen Position', () => {
+  const result = spreadCallouts([{ naturalY: 300, side: 'right' }]);
+  assert.equal(result[0].displayY, 300);
+});
+
+test('spreadCallouts: überlappende Einträge werden auseinandergeschoben', () => {
+  const result = spreadCallouts([
+    { naturalY: 300, side: 'right' },
+    { naturalY: 302, side: 'right' },
+  ], 26);
+  assert.equal(result[0].displayY, 300);
+  assert.equal(result[1].displayY, 326);
+});
+
+test('spreadCallouts: bereits weit genug auseinander bleiben unverändert', () => {
+  const result = spreadCallouts([
+    { naturalY: 200, side: 'right' },
+    { naturalY: 400, side: 'right' },
+  ], 26);
+  assert.equal(result[0].displayY, 200);
+  assert.equal(result[1].displayY, 400);
+});
+
 test('render gibt gültiges SVG zurück', () => {
   const svg = render(BEISPIELDATEN);
   assert.ok(svg.startsWith('<svg '), 'soll mit <svg beginnen');
   assert.ok(svg.endsWith('</svg>'), 'soll mit </svg> enden');
-  assert.ok(svg.includes('viewBox="0 0 1000 760"'));
+  assert.ok(svg.includes('viewBox="-320 0 1640 760"'));
 });
 
 test('render enthält Kategorie-Namen', () => {
@@ -136,11 +159,28 @@ test('render enthält Gesamtsumme in der Fußzeile', () => {
   assert.ok(svg.includes('2,3'), 'Gesamtbetrag 2,3 Mio fehlt');
 });
 
-test('render: Spaltenbreiten passen zur Body-Breite (880px)', () => {
+test('render: erste Spalte beginnt bei x=60', () => {
   const svg = render(BEISPIELDATEN);
-  // LINKS: 0.6 * 880 = 528, x starts at 60 → right edge at 588
-  // RECHTS: 0.4 * 880 = 352, x starts at 588 → right edge at 940
   assert.ok(svg.includes('x="60.0"') || svg.includes('x="60"'), 'erste Spalte soll bei x=60 beginnen');
+});
+
+test('render: sehr kleine Blöcke erzeugen Callout-Linien', () => {
+  const data = {
+    titel: 'Test',
+    kategorien: [{
+      name: 'GROSS',
+      farbe: '#4472C4',
+      anteil: 1.0,
+      teile: [],
+      finanzierung: [
+        { name: 'Grossblock', betrag: 9900000, zins: { von: 1.0, bis: 2.0 } },
+        { name: 'Kleinblock', betrag: 100000, zins: { von: 0.5, bis: 0.5 } },
+      ],
+    }],
+  };
+  const svg = render(data);
+  assert.ok(svg.includes('<path '), 'Callout-Linie fehlt');
+  assert.ok(svg.includes('Kleinblock'), 'Callout-Text fehlt');
 });
 
 test('render: leere Finanzierung führt nicht zu Fehler', () => {

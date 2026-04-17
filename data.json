@@ -22,10 +22,10 @@
       "anteil": 0.45,
       "teile": [],
       "finanzierung": [
-        { "name": "KfW Ergänzung", "betrag": 65000, "zins": { "von": 0.6, "bis": 1.0 } },
         { "name": "L-Bank Darlehen", "betrag": 3230000, "zins": { "von": 0.0, "bis": 0.0 } },
         { "name": "L-Bank Zuschuss", "betrag": 1900000, "zins": { "von": 0.0, "bis": 0.0 } },
-        { "name": "Stadt KA Zuschuss", "betrag": 205000, "zins": { "von": 4.0, "bis": 4.0 } }
+        { "name": "Stadt KA Zuschuss", "betrag": 205000, "zins": { "von": 4.0, "bis": 4.0 } },
+        { "name": "KfW Ergänzung", "betrag": 65000, "zins": { "von": 0.6, "bis": 1.0 } }
       ]
     }
   ]
