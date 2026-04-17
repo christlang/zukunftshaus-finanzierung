@@ -4,21 +4,17 @@
     {
       "name": "MIETWOHNUNGEN",
       "farbe": "#4472C4",
-      "anteil": 0.45,
-      "teile": ["Mietwohnungen", "Gemeinschaftsflächen"],
+      "anteil": 0.55,
+      "teile": [
+        { "name": "Mietwohnungen", "anteil": 0.45 },
+        { "name": "Gemeinschaftsflächen", "anteil": 0.10 }
+      ],
       "finanzierung": [
         { "name": "Marktdarlehen", "betrag": 2500000, "zins": { "von": 3.6, "bis": 4.2 } },
         { "name": "KfW 297/298", "betrag": 1800000, "zins": { "von": 0.6, "bis": 1.0 } },
         { "name": "Mitglieder-Einlagen (KfW 134)", "betrag": 1800000, "zins": { "von": 0.01, "bis": 0.5 } },
         { "name": "EU Call 4 Zuschuss", "betrag": 500000, "zins": { "von": 0.0, "bis": 0.0 } }
       ]
-    },
-    {
-      "name": "GEMA",
-      "farbe": "#A0A0A0",
-      "anteil": 0.10,
-      "teile": [],
-      "finanzierung": []
     },
     {
       "name": "SOZIALWOHNUNGEN 45%",

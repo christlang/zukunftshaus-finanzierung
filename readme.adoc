@@ -9,7 +9,7 @@ Die Struktur soll fest sein und die nötigen Details abbilden:
 * Kategorie: $kategorie_1
 ** Farbe: $f
 ** Teile
-*** $t_1
+*** $t_1: x %
 *** $t_x...
 ** Finanzierung
 *** $kategorie_1_finanzierung_1

@@ -102,10 +102,15 @@ function render(data) {
 
   for (const col of cols) {
     if (!col.teile || col.teile.length < 2) continue;
-    const tw = col.w / col.teile.length;
-    for (let t = 1; t < col.teile.length; t++) {
-      const tx = (col.x + t * tw).toFixed(1);
-      out.push(`<line x1="${tx}" y1="${BT}" x2="${tx}" y2="${BB}" stroke="rgba(255,255,255,0.7)" stroke-width="1.5" stroke-dasharray="7,5"/>`);
+    const totalTeilAnteil = col.teile.reduce((s, t) => s + (t.anteil ?? col.frac / col.teile.length), 0);
+    let teilX = col.x;
+    for (let t = 0; t < col.teile.length; t++) {
+      const teilAnteil = col.teile[t].anteil ?? col.frac / col.teile.length;
+      const tw = (teilAnteil / totalTeilAnteil) * col.w;
+      teilX += tw;
+      if (t < col.teile.length - 1) {
+        out.push(`<line x1="${teilX.toFixed(1)}" y1="${BT}" x2="${teilX.toFixed(1)}" y2="${BB}" stroke="rgba(255,255,255,0.7)" stroke-width="1.5" stroke-dasharray="7,5"/>`);
+      }
     }
   }
 
@@ -135,10 +140,15 @@ function render(data) {
     }
 
     if (col.teile && col.teile.length > 1) {
-      const tw = col.w / col.teile.length;
-      col.teile.forEach((teil, t) => {
-        const tcx = (col.x + (t + 0.5) * tw).toFixed(1);
-        out.push(`<text x="${tcx}" y="${(BT - 10).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="9" fill="#444" font-family="Arial,sans-serif">${esc(teil)}</text>`);
+      const totalTeilAnteil = col.teile.reduce((s, t) => s + (t.anteil ?? col.frac / col.teile.length), 0);
+      let teilX = col.x;
+      col.teile.forEach(teil => {
+        const teilAnteil = teil.anteil ?? col.frac / col.teile.length;
+        const tw = (teilAnteil / totalTeilAnteil) * col.w;
+        const tcx = (teilX + tw / 2).toFixed(1);
+        const pct = Math.round(teilAnteil * 100);
+        out.push(`<text x="${tcx}" y="${(BT - 10).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="9" fill="#444" font-family="Arial,sans-serif">${esc(teil.name + ' ' + pct + '%')}</text>`);
+        teilX += tw;
       });
     }
   }
