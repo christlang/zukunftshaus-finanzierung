@@ -1,0 +1,89 @@
+:toc:
+
+== Ziel
+
+Ein bildliche Darstellung der Finanzierung.
+
+Die Struktur soll fest sein und die nötigen Details abbilden:
+
+* Kategorie: $kategorie_1
+** Farbe: $f
+** Teile
+*** $t_1
+*** $t_x...
+** Finanzierung
+*** $kategorie_1_finanzierung_1
+**** Betrag: $kategorie_1_finanzierung_betrag
+**** Zinssatz:
+***** von: $kategorie_1_finanzierung_zinssatz_von
+***** bis: $kategorie_1_finanzierung_zinssatz_bis
+*** $kategorie_1_finanzierung_x...
+* Kategorie: $kategorie_x...
+
+=== Beispiel
+
+link:Vorlage.png[Vorlage für die Zahlen]
+
+.Struktur
+* Mietwohnungen
+** Farbe: blau
+** Teile
+*** Mietwohnungen
+*** Gemeinschaftsflächen
+** Finanzierung
+*** Marktdarlehen
+**** Betrag: 2,5 Mio Euro
+**** Zinssatz:
+***** von 3,6 %
+***** bis 4,2 %
+*** KfW 297/298
+**** Betrag: 1,8 Mio Euro
+**** Zinssatz:
+***** von 0,6 %
+***** bis 1,0 %
+*** Mitglieder-Einlagen (KfW 134):
+**** Betrag: 1,8 Mio Euro
+**** Zinssatz:
+***** von 0,01 %
+***** bis 0,5 %
+*** EU Call 4 Zuschuss
+**** Betrag: 500 k Euro
+**** Zinssatz:
+***** von 0,0 %
+***** bis 0,0 %
+
+* Sozialwohnungen 45%
+** Farbe: grün
+** Finanzierung
+*** KfW Ergänzung
+**** Betrag: 65 k Euro
+**** Zinssatz:
+***** von 0,6 %
+***** bis 1,0 %
+*** L-Bank Darlehen
+**** Betrag: 3,23 Mio Euro
+**** Zinssatz:
+***** von 0,0 %
+***** bis 0,0 %
+*** L-Bank Zuschuss
+**** Betrag: 1,9 Mio Euro
+**** Zinssatz:
+***** von 0,0 %
+***** bis 0,0 %
+*** Stadt KA Zuschuss
+**** Betrag: 205 k Euro
+**** Zinssatz:
+***** von 4,0 %
+***** bis 4,0 %
+
+=== Technik
+
+==== Darstellungs-Format: SVG
+
+Es soll ein allgemeiner Standard sein, der gut im Web dargestellt werden kann.
+Es soll auch in großem Format ausdruckbar sein (z.B. für Präsentationen).
+Ein textuelles-Format ist zu bevorzugen, weil es gut in Git-Versioniert werden kann.
+
+==== JavaScript für Erzeugung
+
+Die Daten sollen mit JavaScript aufbereitet werden. Damit wäre es möglich, das Live im Browser zu machen, oder in einer Node-Anwendung vorberechnen zu lassen.
