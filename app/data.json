@@ -1,6 +1,6 @@
 {
   "titel": "Finanzierungsplan 2026",
-  "baukosten": 12076000,
+  "baukosten": 12076,
   "kategorien": [
     {
       "name": "MIETWOHNUNGEN 45%",
@@ -11,21 +11,21 @@
         { "name": "Gemeinschaftsflächen", "anteil": 0.10 }
       ],
       "finanzierung": [
-        { "name": "Eigenmittel", "betrag": 1000000, "zins": { "von": 0, "bis": 0 }, "links": [
+        { "name": "Eigenmittel", "betrag": 1000, "zins": { "von": 0, "bis": 0 }, "links": [
           { "kommentar": "100.000 * 10 Parteien" }
         ]},
-        { "name": "Marktdarlehen", "betrag": 2500000, "zins": { "von": 3.6, "bis": 4.2 }, "links": [
+        { "name": "Marktdarlehen", "betrag": 2500, "zins": { "von": 3.6, "bis": 4.2 }, "links": [
             { "kommentar": "Variabler Zinssatz, 10 Jahre Laufzeit" }
           ]},
-        { "name": "KfW 297/298", "betrag": 1800000, "zins": { "von": 0.6, "bis": 1.0 }, "links": [
+        { "name": "KfW 297/298", "betrag": 1800, "zins": { "von": 0.6, "bis": 1.0 }, "links": [
             { "kommentar": "150.000 * 12 von 20 Parteien"},
             { "kommentar": "Klimafreundlicher Neubau – Wohngebäude", "url": "https://www.kfw.de/inlandsfoerderung/Privatpersonen/Neubau/F%C3%B6rderprodukte/Klimafreundlicher-Neubau-Wohngeb%C3%A4ude-(297-298)/" }
           ]},
-        { "name": "Mitglieder-Einlagen (KfW 134)", "betrag": 1800000, "zins": { "von": 0.01, "bis": 0.5 }, "links": [
+        { "name": "Mitglieder-Einlagen (KfW 134)", "betrag": 1800, "zins": { "von": 0.01, "bis": 0.5 }, "links": [
             { "kommentar": "150.000 Euro * 12 von 20" },
             { "kommentar": "Förderung genossenschaftlichen Wohnens", "url": "https://www.kfw.de/inlandsfoerderung/Privatpersonen/Bestandsimmobilien/Finanzierungsangebote/Wohneigentumsprogramm-Genossenschaftsanteile-(134)/" }
           ]},
-        { "name": "EU Call 4 Zuschuss", "betrag": 500000, "zins": { "von": 0.0, "bis": 0.0 }, "links": [
+        { "name": "EU Call 4 Zuschuss", "betrag": 500, "zins": { "von": 0.0, "bis": 0.0 }, "links": [
             { "kommentar": "Pauschale von der EU 2 Mio für alle Baugruppen" },
             { "kommentar": "EU Call 4 Ausschreibung", "url": "https://eunewsletter.eu/de/eui-launches-innovative-actions-call-4-to-support-local-led-innovation/" }
           ]}
@@ -37,7 +37,7 @@
       "anteil": 0.45,
       "teile": [],
       "finanzierung": [
-        { "name": "L-Bank Darlehen", "betrag": 3230000, "zins": { "von": 0.0, "bis": 0.0 }, "links": [
+        { "name": "L-Bank Darlehen", "betrag": 3230, "zins": { "von": 0.0, "bis": 0.0 }, "links": [
           { "kommentar": "gibt es einen Link dazu?" },
           { "kommentar": "wie kommen wir auf den Betrag?" },
           { "kommentar": "80% für 5250 Euro / qm Festbetrag (Zinsverbilligtes Darlehen oder 40% davon als Zuschuss)" },
@@ -48,20 +48,18 @@
             "url": "https://mlw.baden-wuerttemberg.de/de/bauen-wohnen/wohnungsbau/wohnungsbau-bw/mietwohnraumfoerderung"
           }
         ] },
-        { "name": "L-Bank Zuschuss", "betrag": 1900000, "zins": { "von": 0.0, "bis": 0.0 }, "links": [
+        { "name": "L-Bank Zuschuss", "betrag": 1900, "zins": { "von": 0.0, "bis": 0.0 }, "links": [
           { "kommentar": "gibt es einen Link dazu?" },
           { "kommentar": "wie kommen wir auf den Betrag?" }
         ] },
-        { "name": "Stadt KA Zuschuss", "betrag": 205000, "zins": { "von": 4.0, "bis": 4.0 }, "links": [
+        { "name": "Stadt KA Zuschuss", "betrag": 205, "zins": { "von": 4.0, "bis": 4.0 }, "links": [
           { "kommentar": "gibt es einen Link dazu?" },
           { "kommentar": "wie kommen wir auf den Betrag?" }
         ] },
-        { "name": "Badischer Sportbund / Stadt", "betrag": 135000, "zins": { "von": 0, "bis": 0 }, "links": [
+        { "name": "Badischer Sportbund / Stadt", "betrag": 135, "zins": { "von": 0, "bis": 0 }, "links": [
           { "kommentar": "Gemeinschaftsraum als Sportraum z.B. Mutter-Kind (CVJM ist Mitglied des Badischen Sportbundes) – schonmal fürs Waldheim bekommen" }
         ] },
-        { "name": "KfW Ergänzung", "betrag": 65000, "zins": { "von": 0.6, "bis": 1.0 }, "links": [
-
-        ] }
+        { "name": "KfW Ergänzung", "betrag": 65, "zins": { "von": 0.6, "bis": 1.0 }, "links": [] }
       ]
     }
   ]

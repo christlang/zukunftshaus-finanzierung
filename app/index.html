@@ -181,6 +181,17 @@
 <script type="module">
   import { render } from './render.js';
 
+  function scaleData(data) {
+    return {
+      ...data,
+      baukosten: data.baukosten != null ? data.baukosten * 1000 : undefined,
+      kategorien: data.kategorien.map(k => ({
+        ...k,
+        finanzierung: k.finanzierung.map(f => ({ ...f, betrag: f.betrag * 1000 }))
+      }))
+    };
+  }
+
   let currentData = null;
 
   fetch('data.json')
@@ -193,7 +204,7 @@
     .catch(err => { document.getElementById('app').textContent = 'Fehler beim Laden: ' + err.message; });
 
   function applyData(data) {
-    document.getElementById('app').innerHTML = render(data);
+    document.getElementById('app').innerHTML = render(scaleData(data));
     document.getElementById('editor-textarea').value = JSON.stringify(data, null, 2);
     document.getElementById('editor-error').textContent = '';
     reinitZoom();
@@ -273,7 +284,7 @@
   document.getElementById('btn-apply').addEventListener('click', () => {
     const raw = document.getElementById('editor-textarea').value;
     try {
-      const data = JSON.parse(raw);
+      const data = parseJSON(raw);
       currentData = data;
       applyData(data);
     } catch (e) {
