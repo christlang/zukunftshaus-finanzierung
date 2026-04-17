@@ -266,7 +266,15 @@ export function render(data) {
   }
 
   // Footer
-  out.push(`<text x="${(W / 2).toFixed(1)}" y="${(BB + 52).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="16" fill="#1a1a1a" font-family="Arial,sans-serif">${esc(data.titel + ': ' + fmtBetrag(gesamtsumme))}</text>`);
+  const footerCX = (W / 2).toFixed(1);
+  out.push(`<text x="${footerCX}" y="${(BB + 30).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="16" fill="#1a1a1a" font-family="Arial,sans-serif">${esc(data.titel + ': ' + fmtBetrag(gesamtsumme))}</text>`);
+  if (data.baukosten != null) {
+    const diff = gesamtsumme - data.baukosten;
+    const sign = diff >= 0 ? '+' : '\u2212';
+    const diffColor = diff >= 0 ? '#267326' : '#c00';
+    out.push(`<text x="${footerCX}" y="${(BB + 52).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="13" fill="#333" font-family="Arial,sans-serif">${esc('Baukosten: ' + fmtBetrag(data.baukosten))}</text>`);
+    out.push(`<text x="${footerCX}" y="${(BB + 71).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="13" fill="${diffColor}" font-family="Arial,sans-serif">${esc('Differenz: ' + sign + fmtBetrag(Math.abs(diff)))}</text>`);
+  }
   out.push(`</svg>`);
   return out.join('');
 }
