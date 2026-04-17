@@ -198,6 +198,12 @@ export function render(data) {
   ].join(' ');
   out.push(`<polygon points="${pts}" fill="none" stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="miter"/>`);
 
+  // Baukosten in roof peak
+  if (data.baukosten != null) {
+    const bkY = (RPY + BT) / 2 - 10;
+    out.push(`<text x="${(W / 2).toFixed(1)}" y="${bkY.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="bold" fill="#1a1a1a" font-family="Arial,sans-serif">${esc('Baukosten: ' + fmtBetrag(data.baukosten))}</text>`);
+  }
+
   // Category labels in roof
   const labelBaseY = BT - (BT - RPY) * 0.25;
   for (const col of cols) {
