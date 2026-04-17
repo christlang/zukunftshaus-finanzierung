@@ -1,0 +1,158 @@
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function fmtBetrag(b) {
+  if (b >= 1e6) {
+    return (b / 1e6).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + '\u00a0Mio.\u00a0\u20ac';
+  }
+  return Math.round(b / 1000) + 'k\u00a0\u20ac';
+}
+
+function fmtZins(z) {
+  const fmt = v => v.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  if (z.von === 0 && z.bis === 0) return '0\u00a0%';
+  if (z.von === z.bis) return fmt(z.von) + '\u00a0% fix';
+  return '~' + fmt(z.von) + '\u00a0\u2013\u00a0' + fmt(z.bis) + '\u00a0%';
+}
+
+function lighten(hex, t) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const m = c => Math.min(255, Math.round(c + (255 - c) * t));
+  return '#' + [m(r), m(g), m(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+function avgZins(finanzierung) {
+  const total = finanzierung.reduce((s, f) => s + f.betrag, 0);
+  if (total === 0) return null;
+  return finanzierung.reduce((s, f) => s + f.zins.von * f.betrag, 0) / total;
+}
+
+function render(data) {
+  const W = 1000, H = 760;
+  const MX = 60;
+  const BT = 225, BB = 665;
+  const BW = W - 2 * MX;
+  const BH = BB - BT;
+  const RPX = W / 2, RPY = 40;
+
+  const gesamtsumme = data.kategorien.reduce(
+    (s, k) => s + k.finanzierung.reduce((ss, f) => ss + f.betrag, 0), 0
+  );
+
+  const totalExplicit = data.kategorien.filter(k => k.anteil != null).reduce((s, k) => s + k.anteil, 0);
+  const implicitFinSum = data.kategorien.filter(k => k.anteil == null).reduce(
+    (s, k) => s + k.finanzierung.reduce((ss, f) => ss + f.betrag, 0), 0
+  );
+  const remainingFrac = 1 - totalExplicit;
+
+  const cols = [];
+  let xAcc = MX;
+  for (const kat of data.kategorien) {
+    const katSum = kat.finanzierung.reduce((s, f) => s + f.betrag, 0);
+    const frac = kat.anteil != null
+      ? kat.anteil
+      : (implicitFinSum > 0 ? (katSum / implicitFinSum) * remainingFrac : 0);
+    const w = frac * BW;
+    cols.push({ ...kat, katSum, frac, w, x: xAcc });
+    xAcc += w;
+  }
+
+  const out = [];
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto;display:block;">`);
+  out.push(`<rect width="${W}" height="${H}" fill="white"/>`);
+  out.push(`<defs><clipPath id="bc"><rect x="${MX}" y="${BT}" width="${BW}" height="${BH}"/></clipPath></defs>`);
+
+  out.push(`<g clip-path="url(#bc)">`);
+  for (const col of cols) {
+    if (col.finanzierung.length === 0) {
+      out.push(`<rect x="${col.x.toFixed(1)}" y="${BT}" width="${col.w.toFixed(1)}" height="${BH}" fill="${lighten(col.farbe, 0.65)}"/>`);
+      continue;
+    }
+    let blockY = BT;
+    col.finanzierung.forEach((fin, i) => {
+      const bh = (fin.betrag / col.katSum) * BH;
+      const fill = i % 2 === 0 ? col.farbe : lighten(col.farbe, 0.38);
+      out.push(`<rect x="${col.x.toFixed(1)}" y="${blockY.toFixed(1)}" width="${col.w.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}"/>`);
+
+      if (bh >= 24 && col.w >= 80) {
+        const cx = col.x + col.w / 2;
+        const cy = blockY + bh / 2;
+        const pct = (fin.betrag / gesamtsumme * 100).toFixed(1);
+        const l1 = esc(`${fin.name}: ${fmtBetrag(fin.betrag)} (~${pct}\u00a0%)`);
+        const l2 = esc(`Zinssatz: ${fmtZins(fin.zins)}`);
+        if (bh >= 44) {
+          out.push(`<text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" fill="#1a1a1a" font-family="Arial,sans-serif">${l1}</text>`);
+          out.push(`<text x="${cx.toFixed(1)}" y="${(cy + 8).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" fill="#1a1a1a" font-family="Arial,sans-serif">${l2}</text>`);
+        } else {
+          out.push(`<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" fill="#1a1a1a" font-family="Arial,sans-serif">${l1}</text>`);
+        }
+      }
+
+      blockY += bh;
+    });
+  }
+  out.push(`</g>`);
+
+  for (const col of cols) {
+    if (!col.teile || col.teile.length < 2) continue;
+    const tw = col.w / col.teile.length;
+    for (let t = 1; t < col.teile.length; t++) {
+      const tx = (col.x + t * tw).toFixed(1);
+      out.push(`<line x1="${tx}" y1="${BT}" x2="${tx}" y2="${BB}" stroke="rgba(255,255,255,0.7)" stroke-width="1.5" stroke-dasharray="7,5"/>`);
+    }
+  }
+
+  for (let i = 0; i < cols.length - 1; i++) {
+    const sx = cols[i + 1].x.toFixed(1);
+    out.push(`<line x1="${sx}" y1="${BT}" x2="${sx}" y2="${BB}" stroke="#1a1a1a" stroke-width="1.5"/>`);
+  }
+
+  const pts = [
+    `${RPX},${RPY}`,
+    `${(W - MX).toFixed(1)},${BT}`,
+    `${(W - MX).toFixed(1)},${BB}`,
+    `${MX},${BB}`,
+    `${MX},${BT}`
+  ].join(' ');
+  out.push(`<polygon points="${pts}" fill="none" stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="miter"/>`);
+
+  const labelBaseY = BT - (BT - RPY) * 0.42;
+  for (const col of cols) {
+    const cx = (col.x + col.w / 2).toFixed(1);
+    out.push(`<text x="${cx}" y="${labelBaseY.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="bold" fill="#1a1a1a" font-family="Arial,sans-serif">${esc(col.name)}</text>`);
+
+    const avg = avgZins(col.finanzierung);
+    if (avg !== null) {
+      const avgStr = avg.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      out.push(`<text x="${cx}" y="${(labelBaseY + 17).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="10" fill="#555" font-family="Arial,sans-serif">${esc('\u00d8 Zins: ~' + avgStr + '\u00a0%')}</text>`);
+    }
+
+    if (col.teile && col.teile.length > 1) {
+      const tw = col.w / col.teile.length;
+      col.teile.forEach((teil, t) => {
+        const tcx = (col.x + (t + 0.5) * tw).toFixed(1);
+        out.push(`<text x="${tcx}" y="${(BT - 10).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="9" fill="#444" font-family="Arial,sans-serif">${esc(teil)}</text>`);
+      });
+    }
+  }
+
+  out.push(`<text x="${(W / 2).toFixed(1)}" y="${(BB + 52).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="16" fill="#1a1a1a" font-family="Arial,sans-serif">${esc(data.titel + ': ' + fmtBetrag(gesamtsumme))}</text>`);
+  out.push(`</svg>`);
+  return out.join('');
+}
+
+fetch('data.json')
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById('app').innerHTML = render(data);
+  })
+  .catch(err => {
+    document.getElementById('app').textContent = 'Fehler beim Laden: ' + err.message;
+  });
