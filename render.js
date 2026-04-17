@@ -55,9 +55,9 @@ export function render(data) {
   const BH = BB - BT;
   const RPX = W / 2, RPY = 40;
 
-  // Canvas extended on both sides for callout labels
-  const PAD = 320;
-  const CALLOUT_MIN_HEIGHT = 44; // blocks below this get a callout instead of inline text
+  const CALLOUT_MIN_HEIGHT = 24; // blocks below this get a callout (too small for any inline text)
+  const CALLOUT_PAD = 310;       // extra canvas width when callouts are present on one side
+  const MARGIN_PAD = 15;         // minimal breathing room when no callouts on a side
 
   const gesamtsumme = data.kategorien.reduce(
     (s, k) => s + k.finanzierung.reduce((ss, f) => ss + f.betrag, 0), 0
@@ -81,13 +81,39 @@ export function render(data) {
     xAcc += w;
   }
 
+  // First pass: collect callouts to know which sides need extra space
+  const callouts = [];
+  for (const col of cols) {
+    const side = col.x + col.w / 2 >= W / 2 ? 'right' : 'left';
+    let blockY = BT;
+    for (const fin of col.finanzierung) {
+      const bh = col.katSum > 0 ? (fin.betrag / col.katSum) * BH : 0;
+      if (bh < CALLOUT_MIN_HEIGHT || col.w < 80) {
+        const pct = (fin.betrag / gesamtsumme * 100).toFixed(1);
+        callouts.push({
+          naturalY: blockY + bh / 2,
+          blockLeftX: col.x,
+          blockRightX: col.x + col.w,
+          side,
+          l1: `${fin.name}: ${fmtBetrag(fin.betrag)} (~${pct}\u00a0%)`,
+          l2: `Zinssatz: ${fmtZins(fin.zins)}`,
+        });
+      }
+      blockY += bh;
+    }
+  }
+
+  const leftPad  = callouts.some(c => c.side === 'left')  ? CALLOUT_PAD : MARGIN_PAD;
+  const rightPad = callouts.some(c => c.side === 'right') ? CALLOUT_PAD : MARGIN_PAD;
+  const totalW   = W + leftPad + rightPad;
+
   const out = [];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-PAD} 0 ${W + 2 * PAD} ${H}" width="${W + 2 * PAD}" height="${H}" style="max-width:100%;height:auto;display:block;">`);
-  out.push(`<rect x="${-PAD}" width="${W + 2 * PAD}" height="${H}" fill="white"/>`);
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-leftPad} 0 ${totalW} ${H}" width="${totalW}" height="${H}" style="display:block;">`);
+  out.push(`<rect x="${-leftPad}" width="${totalW}" height="${H}" fill="white"/>`);
   out.push(`<defs><clipPath id="bc"><rect x="${MX}" y="${BT}" width="${BW}" height="${BH}"/></clipPath></defs>`);
 
-  // Financing blocks
-  const callouts = [];
+  // Second pass: render blocks (reuse callouts array for line/label rendering below)
+  callouts.length = 0;
   out.push(`<g clip-path="url(#bc)">`);
   for (const col of cols) {
     if (col.finanzierung.length === 0) {
@@ -99,18 +125,19 @@ export function render(data) {
     col.finanzierung.forEach((fin, i) => {
       const bh = (fin.betrag / col.katSum) * BH;
       const fill = i % 2 === 0 ? col.farbe : lighten(col.farbe, 0.38);
-      out.push(`<rect x="${col.x.toFixed(1)}" y="${blockY.toFixed(1)}" width="${col.w.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}"/>`);
-
       const pct = (fin.betrag / gesamtsumme * 100).toFixed(1);
+      const tooltip = esc(`${fin.name}\n${fmtBetrag(fin.betrag)} (~${pct}\u00a0%)\nZinssatz: ${fmtZins(fin.zins)}`);
+      out.push(`<rect x="${col.x.toFixed(1)}" y="${blockY.toFixed(1)}" width="${col.w.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}"><title>${tooltip}</title></rect>`);
+
       const l1 = esc(`${fin.name}: ${fmtBetrag(fin.betrag)} (~${pct}\u00a0%)`);
       const l2 = esc(`Zinssatz: ${fmtZins(fin.zins)}`);
       const cx = col.x + col.w / 2;
       const cy = blockY + bh / 2;
 
-      if (bh >= CALLOUT_MIN_HEIGHT && col.w >= 80) {
+      if (bh >= 44 && col.w >= 80) {
         out.push(`<text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" fill="#1a1a1a" font-family="Arial,sans-serif">${l1}</text>`);
         out.push(`<text x="${cx.toFixed(1)}" y="${(cy + 8).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" fill="#1a1a1a" font-family="Arial,sans-serif">${l2}</text>`);
-      } else if (bh >= 24 && col.w >= 80) {
+      } else if (bh >= CALLOUT_MIN_HEIGHT && col.w >= 80) {
         out.push(`<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" fill="#1a1a1a" font-family="Arial,sans-serif">${l1}</text>`);
       } else {
         // Block too small for inline text → callout

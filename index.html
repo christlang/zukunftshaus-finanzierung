@@ -4,18 +4,91 @@
   <meta charset="UTF-8">
   <title>Finanzierungsplan</title>
   <style>
-    body { margin: 0; padding: 20px; background: #f0f0f0; }
-    #app { background: white; display: inline-block; max-width: 100%; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+    body { margin: 0; background: #f0f0f0; }
+
+    #toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      background: #e0e0e0;
+      border-bottom: 1px solid #bbb;
+    }
+    #toolbar button {
+      width: 32px;
+      height: 32px;
+      font-size: 18px;
+      line-height: 1;
+      border: 1px solid #aaa;
+      border-radius: 4px;
+      background: white;
+      cursor: pointer;
+    }
+    #toolbar button:hover { background: #f5f5f5; }
+    #zoom-label { font-family: Arial, sans-serif; font-size: 13px; color: #333; min-width: 40px; text-align: center; }
+
+    #scroll-area { overflow: auto; padding: 20px; }
+    #app { background: white; display: inline-block; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+    #app svg { display: block; }
   </style>
 </head>
 <body>
-<div id="app"></div>
+
+<div id="toolbar">
+  <button id="btn-out" title="Verkleinern">−</button>
+  <span id="zoom-label">100%</span>
+  <button id="btn-in"  title="Vergrößern">+</button>
+  <button id="btn-reset" title="Zurücksetzen" style="width:auto;padding:0 10px;font-size:13px;">↺</button>
+</div>
+
+<div id="scroll-area">
+  <div id="app"></div>
+</div>
+
 <script type="module">
   import { render } from './render.js';
+
   fetch('data.json')
     .then(r => r.json())
-    .then(data => { document.getElementById('app').innerHTML = render(data); })
+    .then(data => {
+      document.getElementById('app').innerHTML = render(data);
+      initZoom();
+    })
     .catch(err => { document.getElementById('app').textContent = 'Fehler beim Laden: ' + err.message; });
+
+  function initZoom() {
+    const svg = document.querySelector('#app svg');
+    const naturalW = parseFloat(svg.getAttribute('width'));
+    const naturalH = parseFloat(svg.getAttribute('height'));
+    let zoom = 1.0;
+    const STEP = 0.15;
+    const MIN = 0.25;
+    const MAX = 4.0;
+
+    function applyZoom() {
+      svg.style.width  = (naturalW * zoom).toFixed(0) + 'px';
+      svg.style.height = (naturalH * zoom).toFixed(0) + 'px';
+      document.getElementById('zoom-label').textContent = Math.round(zoom * 100) + '%';
+    }
+
+    document.getElementById('btn-in').addEventListener('click', () => {
+      zoom = Math.min(MAX, parseFloat((zoom + STEP).toFixed(2)));
+      applyZoom();
+    });
+    document.getElementById('btn-out').addEventListener('click', () => {
+      zoom = Math.max(MIN, parseFloat((zoom - STEP).toFixed(2)));
+      applyZoom();
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      zoom = 1.0;
+      applyZoom();
+    });
+
+    applyZoom();
+  }
 </script>
 </body>
 </html>

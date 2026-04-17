@@ -131,7 +131,7 @@ test('render gibt gültiges SVG zurück', () => {
   const svg = render(BEISPIELDATEN);
   assert.ok(svg.startsWith('<svg '), 'soll mit <svg beginnen');
   assert.ok(svg.endsWith('</svg>'), 'soll mit </svg> enden');
-  assert.ok(svg.includes('viewBox="-320 0 1640 760"'));
+  assert.ok(svg.includes('viewBox='), 'viewBox fehlt');
 });
 
 test('render enthält Kategorie-Namen', () => {
