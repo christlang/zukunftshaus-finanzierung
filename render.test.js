@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { esc, fmtBetrag, fmtZins, lighten, avgZins, spreadCallouts, render } from './render.js';
+import { esc, fmtBetrag, fmtZins, lighten, avgZins, spreadCallouts, render } from './app/render.js';
 
 const NBSP = '\u00a0';
 const EUR = '\u20ac';
