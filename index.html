@@ -284,36 +284,31 @@
   // ── Link-badge popover ──
   const popover  = document.getElementById('link-popover');
   const linkList = document.getElementById('link-list');
-  let hideTimer  = null;
+  let activeBadge = null;
 
-  function showPopover(badge, x, y) {
-    clearTimeout(hideTimer);
+  document.getElementById('app').addEventListener('click', e => {
+    const badge = e.target.closest('.link-badge');
+    if (!badge) {
+      if (activeBadge) { activeBadge = null; popover.style.display = 'none'; }
+      return;
+    }
+    if (badge === activeBadge) {
+      activeBadge = null;
+      popover.style.display = 'none';
+      return;
+    }
+    activeBadge = badge;
     const links = JSON.parse(badge.dataset.links || '[]');
     linkList.innerHTML = links.map(l =>
-      `<li><a href="${l.url}" target="_blank" rel="noopener">${l.titel}</a></li>`
+      l.url
+        ? `<li><a href="${l.url}" target="_blank" rel="noopener">${l.kommentar}</a></li>`
+        : `<li>${l.kommentar}</li>`
     ).join('');
-    popover.style.left = x + 'px';
-    popover.style.top  = y + 'px';
-    popover.style.display = 'block';
-  }
-
-  function scheduleHide() {
-    hideTimer = setTimeout(() => { popover.style.display = 'none'; }, 200);
-  }
-
-  popover.addEventListener('mouseenter', () => clearTimeout(hideTimer));
-  popover.addEventListener('mouseleave', scheduleHide);
-
-  document.getElementById('app').addEventListener('mouseenter', e => {
-    const badge = e.target.closest('.link-badge');
-    if (!badge) return;
     const rect = badge.getBoundingClientRect();
-    showPopover(badge, rect.right + 6, rect.top);
-  }, true);
-
-  document.getElementById('app').addEventListener('mouseleave', e => {
-    if (e.target.closest('.link-badge')) scheduleHide();
-  }, true);
+    popover.style.left = (rect.right + 6) + 'px';
+    popover.style.top  = rect.top + 'px';
+    popover.style.display = 'block';
+  });
 </script>
 </body>
 </html>
