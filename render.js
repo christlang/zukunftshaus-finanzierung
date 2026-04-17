@@ -1,4 +1,4 @@
-function esc(s) {
+export function esc(s) {
   return String(s)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -6,21 +6,21 @@ function esc(s) {
     .replace(/"/g, '&quot;');
 }
 
-function fmtBetrag(b) {
+export function fmtBetrag(b) {
   if (b >= 1e6) {
     return (b / 1e6).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + '\u00a0Mio.\u00a0\u20ac';
   }
   return Math.round(b / 1000) + 'k\u00a0\u20ac';
 }
 
-function fmtZins(z) {
+export function fmtZins(z) {
   const fmt = v => v.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
   if (z.von === 0 && z.bis === 0) return '0\u00a0%';
   if (z.von === z.bis) return fmt(z.von) + '\u00a0% fix';
   return '~' + fmt(z.von) + '\u00a0\u2013\u00a0' + fmt(z.bis) + '\u00a0%';
 }
 
-function lighten(hex, t) {
+export function lighten(hex, t) {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
@@ -28,13 +28,13 @@ function lighten(hex, t) {
   return '#' + [m(r), m(g), m(b)].map(v => v.toString(16).padStart(2, '0')).join('');
 }
 
-function avgZins(finanzierung) {
+export function avgZins(finanzierung) {
   const total = finanzierung.reduce((s, f) => s + f.betrag, 0);
   if (total === 0) return null;
   return finanzierung.reduce((s, f) => s + f.zins.von * f.betrag, 0) / total;
 }
 
-function render(data) {
+export function render(data) {
   const W = 1000, H = 760;
   const MX = 60;
   const BT = 225, BB = 665;
@@ -158,11 +158,3 @@ function render(data) {
   return out.join('');
 }
 
-fetch('data.json')
-  .then(r => r.json())
-  .then(data => {
-    document.getElementById('app').innerHTML = render(data);
-  })
-  .catch(err => {
-    document.getElementById('app').textContent = 'Fehler beim Laden: ' + err.message;
-  });
