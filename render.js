@@ -128,7 +128,7 @@ export function render(data) {
   ].join(' ');
   out.push(`<polygon points="${pts}" fill="none" stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="miter"/>`);
 
-  const labelBaseY = BT - (BT - RPY) * 0.42;
+  const labelBaseY = BT - (BT - RPY) * 0.25;
   for (const col of cols) {
     const cx = (col.x + col.w / 2).toFixed(1);
     out.push(`<text x="${cx}" y="${labelBaseY.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="bold" fill="#1a1a1a" font-family="Arial,sans-serif">${esc(col.name)}</text>`);
