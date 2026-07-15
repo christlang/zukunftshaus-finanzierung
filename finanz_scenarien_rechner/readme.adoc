@@ -40,3 +40,8 @@ wäre es nicht möglich über
 
 * [ ] wie kann ich reine Kommentare im Markdown machen? (ganze Zeile, in Zeile)
 * [ ] tests für das script.js schreiben die mit reinem node ohne Abhängigkeit funktionieren
+* [ ] es soll die ganze Seite ausgenutzt werden
+* [ ] die Formel soll beim hovern angezeigt werden inklusive der Felder die zur Berechnung genutzt werden farblich markiert
+* [ ] Formatierung mit Formelzeichen ermöglichen '$x %', '$x €'
+* [ ] Einzelne Posten mit häkcen oder nicht in Formel einbeziehen oder nicht
+* [ ] Vergleich von Optionen ermöglichen (mit Diff / Steigerung je Zelle)
