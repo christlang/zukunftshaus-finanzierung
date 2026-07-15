@@ -116,11 +116,17 @@ function render(){
     document.getElementById('order').textContent = 'reihenfolge: ' + sorted.join(' → ');
 }
 
-document.getElementById('md-in').addEventListener('input', render);
+if(typeof document !== 'undefined'){
+    document.getElementById('md-in').addEventListener('input', render);
 
-fetch('daten.md')
-    .then(res => res.text())
-    .then(text => {
-        document.getElementById('md-in').value = text;
-        render();
-    });
+    fetch('daten.md')
+        .then(res => res.text())
+        .then(text => {
+            document.getElementById('md-in').value = text;
+            render();
+        });
+}
+
+if(typeof module !== 'undefined' && module.exports){
+    module.exports = { parseGermanNumber, parseMarkdown, buildFormulas, getDeps, topoSort, evaluate, fmt, render };
+}

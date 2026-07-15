@@ -1,0 +1,236 @@
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+
+const {
+    parseGermanNumber,
+    parseMarkdown,
+    buildFormulas,
+    getDeps,
+    topoSort,
+    evaluate,
+    fmt,
+} = require('./script.js');
+
+describe('parseGermanNumber', () => {
+    const cases = [
+        { name: 'Tausenderpunkt ohne Dezimalstelle', input: '45.000', expected: 45000 },
+        { name: 'Tausenderpunkt mit Komma-Dezimalstelle', input: '1.490,72', expected: 1490.72 },
+        { name: 'nur Komma als Dezimaltrennzeichen', input: '15,5', expected: 15.5 },
+        { name: 'ganze Zahl ohne Trennzeichen', input: '15', expected: 15 },
+        { name: 'ignoriert Währungssymbol und Leerzeichen', input: '45.000 €', expected: 45000 },
+        { name: 'mehrere Tausenderpunkte', input: '1.516.602', expected: 1516602 },
+        { name: 'negative Zahl', input: '-5.000', expected: -5000 },
+    ];
+
+    cases.forEach(({ name, input, expected }) => {
+        it(name, () => {
+            assert.equal(parseGermanNumber(input), expected);
+        });
+    });
+});
+
+describe('parseMarkdown', () => {
+    describe('Grundform', () => {
+        it('einfacher Wert ohne Label', () => {
+            const entries = parseMarkdown('* Gruppe\n  * strom: 45.000 €');
+            assert.equal(entries.length, 1);
+            assert.equal(entries[0].key, 'strom');
+            assert.equal(entries[0].label, '');
+            assert.equal(entries[0].op, ':');
+            assert.equal(entries[0].raw, '45.000 €');
+            assert.equal(entries[0].desc, '');
+            assert.equal(entries[0].group, 'Gruppe');
+        });
+
+        it('Wert mit Label in Klammern', () => {
+            const entries = parseMarkdown('* Gruppe\n  * strom(Stromanschluss): 45.000 €');
+            assert.equal(entries[0].key, 'strom');
+            assert.equal(entries[0].label, 'Stromanschluss');
+            assert.equal(entries[0].raw, '45.000 €');
+        });
+
+        it('Formel mit "="', () => {
+            const entries = parseMarkdown('* Gruppe\n  * gik(Gesamt) = a + b');
+            assert.equal(entries[0].op, '=');
+            assert.equal(entries[0].raw, 'a + b');
+        });
+    });
+
+    describe('Kommentar-Trennung (letztes " - " trennt Wert/Ausdruck vom Kommentar)', () => {
+        const cases = [
+            { name: 'Wert mit Kommentar wird getrennt', line: 'x: 45.000 € - Netzanschluss inkl. Hausanschlusskosten', raw: '45.000 €', desc: 'Netzanschluss inkl. Hausanschlusskosten' },
+            { name: 'Ausdruck ohne " - " bleibt unangetastet', line: 'x = (-1 + 753 / 646) * 100', raw: '(-1 + 753 / 646) * 100', desc: '' },
+            { name: 'bekannte Grenze: Subtraktion am Zeilenende ohne Kommentar wird als Kommentar fehlinterpretiert', line: 'z = x - y', raw: 'x', desc: 'y' },
+        ];
+
+        cases.forEach(({ name, line, raw, desc }) => {
+            it(name, () => {
+                const entries = parseMarkdown(`* Gruppe\n  * ${line}`);
+                assert.equal(entries[0].raw, raw);
+                assert.equal(entries[0].desc, desc);
+            });
+        });
+    });
+
+    describe('Gruppenkopf-Erkennung', () => {
+        const cases = [
+            { name: 'Em-Dash kürzt den Gruppennamen', line: 'Kostengruppe 200 — Herrichten und Erschließen', group: 'Kostengruppe 200' },
+            { name: 'normaler Bindestrich bleibt Teil des Gruppennamens', line: 'Kostengruppe 100 - Grundstückskosten', group: 'Kostengruppe 100 - Grundstückskosten' },
+        ];
+
+        cases.forEach(({ name, line, group }) => {
+            it(name, () => {
+                const entries = parseMarkdown(`* ${line}\n  * x: 1`);
+                assert.equal(entries[0].group, group);
+            });
+        });
+    });
+
+    describe('Eingabe-Robustheit', () => {
+        const cases = [
+            { name: 'Zeilen ohne Listenzeichen werden ignoriert', md: 'kein Listeneintrag\nstrom: 1', length: 0 },
+            { name: 'leere Listeneinträge werden übersprungen', md: '* Gruppe\n  *   \n  * strom: 1', length: 1 },
+        ];
+
+        cases.forEach(({ name, md, length }) => {
+            it(name, () => {
+                assert.equal(parseMarkdown(md).length, length);
+            });
+        });
+    });
+});
+
+describe('buildFormulas', () => {
+    const cases = [
+        { name: 'Wert-Einträge werden zu geparsten Zahlen', entries: [{ key: 'a', op: ':', raw: '1.200' }], key: 'a', expected: '1200' },
+        { name: 'Formel-Einträge bleiben als Ausdruck erhalten', entries: [{ key: 'b', op: '=', raw: 'a * 2' }], key: 'b', expected: 'a * 2' },
+    ];
+
+    cases.forEach(({ name, entries, key, expected }) => {
+        it(name, () => {
+            assert.equal(buildFormulas(entries)[key], expected);
+        });
+    });
+});
+
+describe('getDeps', () => {
+    const cases = [
+        { name: 'findet nur bekannte Bezeichner', expr: 'a + b + unbekannt', known: ['a', 'b'], expected: ['a', 'b'] },
+        { name: 'dedupliziert Mehrfachreferenzen', expr: 'a + a + a', known: ['a'], expected: ['a'] },
+        { name: 'leerer Ausdruck liefert leere Liste', expr: '42', known: ['a'], expected: [] },
+    ];
+
+    cases.forEach(({ name, expr, known, expected }) => {
+        it(name, () => {
+            assert.deepEqual(getDeps(expr, known), expected);
+        });
+    });
+});
+
+describe('topoSort', () => {
+    it('sortiert Abhängigkeiten vor ihren Verwendern', () => {
+        const { sorted } = topoSort({ a: '1', b: 'a + 1', c: 'a + b' });
+        assert.ok(sorted.indexOf('a') < sorted.indexOf('b'));
+        assert.ok(sorted.indexOf('b') < sorted.indexOf('c'));
+    });
+
+    it('meldet unbekannte Referenzen', () => {
+        const { unknown } = topoSort({ a: 'nichtVorhanden' });
+        assert.deepEqual(unknown.a, ['nichtVorhanden']);
+    });
+
+    it('erkennt einen Zyklus', () => {
+        const { cycles } = topoSort({ a: 'b', b: 'a' });
+        assert.equal(cycles.length, 1);
+        assert.match(cycles[0], /a.*→.*b.*→.*a|b.*→.*a.*→.*b/);
+    });
+
+    it('keine Abhängigkeiten -> keine Zyklen, keine unbekannten Referenzen', () => {
+        const { sorted, unknown, cycles } = topoSort({ a: '1', b: '2' });
+        assert.equal(sorted.length, 2);
+        assert.deepEqual(unknown, {});
+        assert.deepEqual(cycles, []);
+    });
+});
+
+describe('evaluate', () => {
+    it('berechnet Werte in Abhängigkeitsreihenfolge', () => {
+        const formulas = { a: '2', b: 'a * 3' };
+        const { scope, errors } = evaluate(formulas, ['a', 'b']);
+        assert.equal(scope.a, 2);
+        assert.equal(scope.b, 6);
+        assert.deepEqual(errors, {});
+    });
+
+    it('fängt Syntaxfehler ab und setzt NaN', () => {
+        const formulas = { a: '1 + + +' };
+        const { scope, errors } = evaluate(formulas, ['a']);
+        assert.ok(Number.isNaN(scope.a));
+        assert.ok(errors.a);
+    });
+
+    it('ein Fehler blockiert nicht die Auswertung unabhängiger Werte', () => {
+        const formulas = { a: 'kaputt(', b: '5' };
+        const { scope, errors } = evaluate(formulas, ['a', 'b']);
+        assert.ok(Number.isNaN(scope.a));
+        assert.ok(errors.a);
+        assert.equal(scope.b, 5);
+    });
+});
+
+describe('fmt', () => {
+    const cases = [
+        { name: 'formatiert Zahl im deutschen Format', input: 3271000, expected: '3.271.000' },
+        { name: 'rundet auf maximal 2 Nachkommastellen', input: 3270999.9999999995, expected: '3.271.000' },
+        { name: 'NaN wird zu Gedankenstrich', input: NaN, expected: '—' },
+        { name: 'Infinity wird zu Gedankenstrich', input: Infinity, expected: '—' },
+    ];
+
+    cases.forEach(({ name, input, expected }) => {
+        it(name, () => {
+            assert.equal(fmt(input), expected);
+        });
+    });
+});
+
+describe('Zusammenspiel', () => {
+    it('parseMarkdown -> buildFormulas -> topoSort -> evaluate', () => {
+        const md = [
+            '* Kostengruppe 200',
+            '  * strom: 45.000 €',
+            '  * wasser: 45.000 €',
+            '  * summe = strom + wasser',
+            '* Summen',
+            '  * gik = summe',
+        ].join('\n');
+
+        const entries = parseMarkdown(md);
+        const formulas = buildFormulas(entries);
+        const { sorted, unknown, cycles } = topoSort(formulas);
+        const { scope, errors } = evaluate(formulas, sorted);
+
+        assert.deepEqual(unknown, {});
+        assert.deepEqual(cycles, []);
+        assert.deepEqual(errors, {});
+        assert.equal(scope.summe, 90000);
+        assert.equal(scope.gik, 90000);
+    });
+
+    it('reale daten.md lässt sich ohne Absturz parsen', () => {
+        const mdPath = path.join(__dirname, 'daten.md');
+        const text = fs.readFileSync(mdPath, 'utf8');
+        const entries = parseMarkdown(text);
+        const formulas = buildFormulas(entries);
+        const { sorted, unknown, cycles } = topoSort(formulas);
+        const { scope, errors } = evaluate(formulas, sorted);
+
+        assert.ok(entries.length > 0);
+        assert.equal(sorted.length, Object.keys(formulas).length);
+        assert.deepEqual(cycles, []);
+        assert.equal(Object.keys(errors).length, 0, JSON.stringify(errors));
+        assert.equal(Object.keys(unknown).length, 0, JSON.stringify(unknown));
+        assert.ok(Number.isFinite(scope.gik), `gik sollte eine Zahl sein, war: ${scope.gik}`);
+    });
+});

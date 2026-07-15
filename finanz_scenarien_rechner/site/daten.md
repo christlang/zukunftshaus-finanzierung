@@ -1,5 +1,6 @@
 * Basis-Angaben
   * bgf(Brutto-Geschoss-Fläche): 3.013
+  * wohnflaeche(Wohnfläche): 2.023
 * Kostengruppe 100 - Grundstückskosten
   * nothing(Erbpacht zählt nicht): 0 €
 
