@@ -38,8 +38,8 @@ wäre es nicht möglich über
   * baukosten_gesamt = wohnflaeche * baukosten_m2 * (1 + baunebenkosten_pct/100)
 ----
 
-* [ ] tests für das script.js schreiben die mit reinem node ohne Abhängigkeit funktionieren
-* [ ] es soll die ganze Seite ausgenutzt werden
+* [x] tests für das script.js schreiben die mit reinem node ohne Abhängigkeit funktionieren
+* [x] es soll die ganze Seite ausgenutzt werden
 * [ ] die Formel soll beim hovern angezeigt werden inklusive der Felder die zur Berechnung genutzt werden farblich markiert
 * [ ] Formatierung mit Formelzeichen ermöglichen '$x %', '$x €'
 * [ ] Einzelne Posten mit häkcen oder nicht in Formel einbeziehen oder nicht

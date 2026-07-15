@@ -85,8 +85,15 @@ function fmt(n){
     return n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 }
 
+function autoResize(textarea){
+    textarea.style.height = 'auto';
+    textarea.style.height = textarea.scrollHeight + 'px';
+}
+
 function render(){
-    const text = document.getElementById('md-in').value;
+    const textarea = document.getElementById('md-in');
+    autoResize(textarea);
+    const text = textarea.value;
     const entries = parseMarkdown(text);
     const formulas = buildFormulas(entries);
     const { sorted, unknown, cycles } = topoSort(formulas);
