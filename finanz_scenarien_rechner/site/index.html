@@ -3,36 +3,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Markdown-Formel-Parser</title>
-    <style>
-        :root{
-            --bg:#f6f5f2; --panel:#ffffff; --border:#dcd9d2; --text:#1c1c1a;
-            --text-muted:#7a7770; --ok:#2f7d4f; --err:#b3412c; --mono:'IBM Plex Mono','Courier New',monospace;
-        }
-        *{box-sizing:border-box;}
-        body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,Segoe UI,sans-serif;}
-        .wrap{max-width:1100px;margin:0 auto;padding:28px 20px 60px;}
-        h1{font-size:19px;font-weight:600;margin:0 0 4px;}
-        p.sub{color:var(--text-muted);font-size:13px;margin:0 0 22px;}
-        .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
-        @media(max-width:800px){.cols{grid-template-columns:1fr;}}
-        .label{font-size:12px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;}
-        textarea{
-            width:100%;height:420px;font-family:var(--mono);font-size:12.5px;line-height:1.5;
-            padding:12px;border:1px solid var(--border);border-radius:6px;background:var(--panel);resize:vertical;
-        }
-        #out{border:1px solid var(--border);border-radius:6px;background:var(--panel);height:420px;overflow-y:auto;}
-        .group-head{padding:8px 14px;background:#f0eee9;font-size:11px;color:var(--text-muted);border-top:1px solid var(--border);}
-        .row{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-top:1px solid var(--border);font-size:13px;}
-        .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;}
-        .dot.ok{background:var(--ok);}
-        .dot.err{background:var(--err);}
-        .key{font-family:var(--mono);}
-        .val{font-family:var(--mono);}
-        .val.err{color:var(--err);}
-        #errors{margin-top:12px;font-size:12.5px;color:var(--err);}
-        #order{margin-top:12px;padding:10px 14px;background:var(--panel);border:1px solid var(--border);border-radius:6px;
-            font-family:var(--mono);font-size:12px;color:var(--text-muted);}
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="wrap">
@@ -42,22 +13,7 @@
     <div class="cols">
         <div>
             <div class="label">Markdown-Eingabe</div>
-            <textarea id="md-in" spellcheck="false" style="height: 509px;">* Kostengruppe 200 — Herrichten und Erschließen
-  * strom: 45.000 € — Netzanschluss inkl. Hausanschlusskosten
-  * wasser: 45.000 €
-  * abwasser: 45.000 €
-  * telefon: 15.000 €
-  * erdsonden: 85.000 €
-  * summe_kg200 = strom + wasser + abwasser + telefon + erdsonden
-
-* Kostengruppe 300 — Bauwerk
-  * wohnflaeche: 1.200
-  * baukosten_m2: 2.200 €
-  * baunebenkosten_pct: 15
-  * baukosten_gesamt = wohnflaeche * baukosten_m2 * (1 + baunebenkosten_pct/100)
-
-* Summen
-  * gik = summe_kg200 + baukosten_gesamt</textarea>
+            <textarea id="md-in" spellcheck="false" style="height: 509px;"></textarea>
         </div>
         <div>
             <div class="label">Live-Ergebnis</div>
@@ -113,122 +69,7 @@
     </div>
 </div>
 
-<script>
-    function parseGermanNumber(str){
-        let s = str.replace(/[^\d.,-]/g,'').trim();
-        if(s.includes('.') && s.includes(',')) s = s.replace(/\./g,'').replace(',', '.');
-        else if(s.includes(',')) s = s.replace(',', '.');
-        else s = s.replace(/\.(?=\d{3}(\D|$))/g, '');
-        return parseFloat(s);
-    }
-
-    function parseMarkdown(text){
-        const lines = text.split('\n');
-        const entries = [];
-        let currentGroup = '';
-        for(const line of lines){
-            const m = line.match(/^(\s*)[*-]\s+(.*)$/);
-            if(!m) continue;
-            const indent = m[1].length;
-            const content = m[2].trim();
-            if(!content) continue;
-            const kv = content.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*(:|=)\s*([^—]+?)(?:\s*—\s*(.*))?$/);
-            if(kv){
-                const [, key, op, rawVal, desc] = kv;
-                entries.push({ key, op, raw: rawVal.trim(), desc: (desc||'').trim(), group: currentGroup, indent });
-            } else if(indent === 0){
-                currentGroup = content.replace(/—.*/, '').trim();
-            }
-        }
-        return entries;
-    }
-
-    function buildFormulas(entries){
-        const formulas = {};
-        entries.forEach(e => { formulas[e.key] = e.op === ':' ? String(parseGermanNumber(e.raw)) : e.raw; });
-        return formulas;
-    }
-
-    function getDeps(expr, knownKeys){
-        const tokens = expr.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
-        return [...new Set(tokens)].filter(t => knownKeys.includes(t));
-    }
-
-    function topoSort(formulas){
-        const keys = Object.keys(formulas);
-        const deps = {}, unknown = {};
-        keys.forEach(k=>{
-            deps[k] = getDeps(formulas[k], keys);
-            const allTokens = formulas[k].match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
-            const unk = allTokens.filter(t => !keys.includes(t));
-            if(unk.length) unknown[k] = unk;
-        });
-        const sorted = [], visited = new Set(), visiting = new Set(), cycles = [];
-        function visit(k, path){
-            if(visited.has(k)) return;
-            if(visiting.has(k)){ cycles.push([...path, k].join(' → ')); return; }
-            visiting.add(k);
-            deps[k].forEach(d => visit(d, [...path, k]));
-            visiting.delete(k); visited.add(k);
-            sorted.push(k);
-        }
-        keys.forEach(k => visit(k, []));
-        return { sorted, deps, unknown, cycles };
-    }
-
-    function evaluate(formulas, order){
-        const scope = {}, errors = {};
-        order.forEach(k=>{
-            try{
-                const fn = new Function(...Object.keys(scope), 'return (' + formulas[k] + ');');
-                scope[k] = fn(...Object.values(scope));
-            } catch(e){
-                errors[k] = e.message;
-                scope[k] = NaN;
-            }
-        });
-        return { scope, errors };
-    }
-
-    function fmt(n){
-        if(!isFinite(n)) return '—';
-        return n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
-    }
-
-    function render(){
-        const text = document.getElementById('md-in').value;
-        const entries = parseMarkdown(text);
-        const formulas = buildFormulas(entries);
-        const { sorted, unknown, cycles } = topoSort(formulas);
-        const { scope, errors } = evaluate(formulas, sorted);
-
-        const groups = {};
-        entries.forEach(e => { (groups[e.group || '—'] ||= []).push(e); });
-
-        let html = '';
-        Object.entries(groups).forEach(([g, items])=>{
-            html += `<div class="group-head">${g}</div>`;
-            items.forEach(e=>{
-                const hasErr = errors[e.key] || (unknown[e.key] && unknown[e.key].length);
-                html += `<div class="row">
-        <span><span class="dot ${hasErr ? 'err' : 'ok'}"></span><span class="key">${e.key}</span></span>
-        <span class="val ${hasErr ? 'err' : ''}">${hasErr ? 'Fehler' : fmt(scope[e.key])}</span>
-      </div>`;
-            });
-        });
-        document.getElementById('out').innerHTML = html || '<div class="row">Keine Einträge erkannt.</div>';
-
-        const errList = [];
-        Object.entries(unknown).forEach(([k, u]) => errList.push(`${k}: unbekannte Referenz ${u.join(', ')}`));
-        cycles.forEach(c => errList.push('Zyklus: ' + c));
-        document.getElementById('errors').innerHTML = errList.map(e => '<div>' + e + '</div>').join('');
-
-        document.getElementById('order').textContent = 'reihenfolge: ' + sorted.join(' → ');
-    }
-
-    document.getElementById('md-in').addEventListener('input', render);
-    render();
-</script>
+<script src="script.js"></script>
 
 
 </body></html>

@@ -1,0 +1,120 @@
+function parseGermanNumber(str){
+    let s = str.replace(/[^\d.,-]/g,'').trim();
+    if(s.includes('.') && s.includes(',')) s = s.replace(/\./g,'').replace(',', '.');
+    else if(s.includes(',')) s = s.replace(',', '.');
+    else s = s.replace(/\.(?=\d{3}(\D|$))/g, '');
+    return parseFloat(s);
+}
+
+function parseMarkdown(text){
+    const lines = text.split('\n');
+    const entries = [];
+    let currentGroup = '';
+    for(const line of lines){
+        const m = line.match(/^(\s*)[*-]\s+(.*)$/);
+        if(!m) continue;
+        const indent = m[1].length;
+        const content = m[2].trim();
+        if(!content) continue;
+        const kv = content.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*(:|=)\s*([^—]+?)(?:\s*—\s*(.*))?$/);
+        if(kv){
+            const [, key, op, rawVal, desc] = kv;
+            entries.push({ key, op, raw: rawVal.trim(), desc: (desc||'').trim(), group: currentGroup, indent });
+        } else if(indent === 0){
+            currentGroup = content.replace(/—.*/, '').trim();
+        }
+    }
+    return entries;
+}
+
+function buildFormulas(entries){
+    const formulas = {};
+    entries.forEach(e => { formulas[e.key] = e.op === ':' ? String(parseGermanNumber(e.raw)) : e.raw; });
+    return formulas;
+}
+
+function getDeps(expr, knownKeys){
+    const tokens = expr.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
+    return [...new Set(tokens)].filter(t => knownKeys.includes(t));
+}
+
+function topoSort(formulas){
+    const keys = Object.keys(formulas);
+    const deps = {}, unknown = {};
+    keys.forEach(k=>{
+        deps[k] = getDeps(formulas[k], keys);
+        const allTokens = formulas[k].match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
+        const unk = allTokens.filter(t => !keys.includes(t));
+        if(unk.length) unknown[k] = unk;
+    });
+    const sorted = [], visited = new Set(), visiting = new Set(), cycles = [];
+    function visit(k, path){
+        if(visited.has(k)) return;
+        if(visiting.has(k)){ cycles.push([...path, k].join(' → ')); return; }
+        visiting.add(k);
+        deps[k].forEach(d => visit(d, [...path, k]));
+        visiting.delete(k); visited.add(k);
+        sorted.push(k);
+    }
+    keys.forEach(k => visit(k, []));
+    return { sorted, deps, unknown, cycles };
+}
+
+function evaluate(formulas, order){
+    const scope = {}, errors = {};
+    order.forEach(k=>{
+        try{
+            const fn = new Function(...Object.keys(scope), 'return (' + formulas[k] + ');');
+            scope[k] = fn(...Object.values(scope));
+        } catch(e){
+            errors[k] = e.message;
+            scope[k] = NaN;
+        }
+    });
+    return { scope, errors };
+}
+
+function fmt(n){
+    if(!isFinite(n)) return '—';
+    return n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+}
+
+function render(){
+    const text = document.getElementById('md-in').value;
+    const entries = parseMarkdown(text);
+    const formulas = buildFormulas(entries);
+    const { sorted, unknown, cycles } = topoSort(formulas);
+    const { scope, errors } = evaluate(formulas, sorted);
+
+    const groups = {};
+    entries.forEach(e => { (groups[e.group || '—'] ||= []).push(e); });
+
+    let html = '';
+    Object.entries(groups).forEach(([g, items])=>{
+        html += `<div class="group-head">${g}</div>`;
+        items.forEach(e=>{
+            const hasErr = errors[e.key] || (unknown[e.key] && unknown[e.key].length);
+            html += `<div class="row">
+    <span><span class="dot ${hasErr ? 'err' : 'ok'}"></span><span class="key">${e.key}</span></span>
+    <span class="val ${hasErr ? 'err' : ''}">${hasErr ? 'Fehler' : fmt(scope[e.key])}</span>
+  </div>`;
+        });
+    });
+    document.getElementById('out').innerHTML = html || '<div class="row">Keine Einträge erkannt.</div>';
+
+    const errList = [];
+    Object.entries(unknown).forEach(([k, u]) => errList.push(`${k}: unbekannte Referenz ${u.join(', ')}`));
+    cycles.forEach(c => errList.push('Zyklus: ' + c));
+    document.getElementById('errors').innerHTML = errList.map(e => '<div>' + e + '</div>').join('');
+
+    document.getElementById('order').textContent = 'reihenfolge: ' + sorted.join(' → ');
+}
+
+document.getElementById('md-in').addEventListener('input', render);
+
+fetch('daten.md')
+    .then(res => res.text())
+    .then(text => {
+        document.getElementById('md-in').value = text;
+        render();
+    });
