@@ -9,6 +9,7 @@ function parseGermanNumber(str){
 function parseMarkdown(text){
     const lines = text.split('\n');
     const entries = [];
+    const groupSummaries = {};
     let currentGroup = '';
     for(const line of lines){
         const m = line.match(/^(\s*)[*-]\s+(.*)$/);
@@ -27,9 +28,18 @@ function parseMarkdown(text){
             }
             entries.push({ key, label: (label||'').trim(), format: (format||'').trim(), op, raw: rawVal, desc, group: currentGroup, indent });
         } else if(indent === 0){
-            currentGroup = content.replace(/—.*/, '').trim();
+            let headerContent = content;
+            let summaryKey = null;
+            const sumMatch = headerContent.match(/\s*=\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*$/);
+            if(sumMatch){
+                summaryKey = sumMatch[1];
+                headerContent = headerContent.slice(0, sumMatch.index);
+            }
+            currentGroup = headerContent.replace(/—.*/, '').trim();
+            groupSummaries[currentGroup] = summaryKey;
         }
     }
+    entries.groupSummaries = groupSummaries;
     return entries;
 }
 
@@ -92,16 +102,20 @@ function evaluate(formulas, order){
     return { scope, errors };
 }
 
-function fmt(n){
+function fmt(n, decimals = 2){
     if(!isFinite(n)) return '—';
-    return n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+    return n.toLocaleString('de-DE', { maximumFractionDigits: decimals });
 }
 
 function splitFormat(format){
-    if(!format) return { prefix: '', suffix: '' };
-    const idx = format.indexOf('$x');
-    if(idx === -1) return { prefix: '', suffix: format };
-    return { prefix: format.slice(0, idx), suffix: format.slice(idx + 2) };
+    if(!format) return { prefix: '', suffix: '', decimals: null };
+    const m = format.match(/\$x(?:\.(\d+))?/);
+    if(!m) return { prefix: '', suffix: format, decimals: null };
+    return {
+        prefix: format.slice(0, m.index),
+        suffix: format.slice(m.index + m[0].length),
+        decimals: m[1] === undefined ? null : Number(m[1]),
+    };
 }
 
 function autoResize(textarea){
@@ -151,6 +165,25 @@ function toggleFormula(key, formulas, deps, keyToLabel){
     }
 }
 
+function valueHtml(scope, errors, unknown, key, format){
+    const hasErr = errors[key] || (unknown[key] && unknown[key].length);
+    const { prefix, suffix, decimals } = splitFormat(format);
+    const numText = hasErr ? 'Fehler' : prefix + fmt(scope[key], decimals ?? 2);
+    const unitText = hasErr ? '' : suffix;
+    return `<span class="val ${hasErr ? 'err' : ''}"><span class="val-num">${numText}</span><span class="val-unit">${unitText}</span></span>`;
+}
+
+const collapsedGroups = new Set();
+
+function toggleGroup(head){
+    const g = head.dataset.group;
+    const collapsed = !collapsedGroups.has(g);
+    if(collapsed) collapsedGroups.add(g); else collapsedGroups.delete(g);
+    head.classList.toggle('collapsed', collapsed);
+    head.querySelector('.chevron').textContent = collapsed ? '▸' : '▾';
+    head.nextElementSibling.style.display = collapsed ? 'none' : '';
+}
+
 function render(){
     const textarea = document.getElementById('md-in');
     autoResize(textarea);
@@ -165,23 +198,33 @@ function render(){
 
     const groups = {};
     entries.forEach(e => { (groups[e.group || '—'] ||= []).push(e); });
+    const groupSummaries = entries.groupSummaries || {};
 
     let html = '';
     Object.entries(groups).forEach(([g, items])=>{
-        html += `<div class="group-head">${g}</div>`;
+        const collapsed = collapsedGroups.has(g);
+        const summaryKey = groupSummaries[g];
+        const summaryEntry = summaryKey ? entries.find(e => e.key === summaryKey) : null;
+        const summaryHtml = summaryKey ? valueHtml(scope, errors, unknown, summaryKey, summaryEntry ? summaryEntry.format : '') : '';
+        html += `<div class="group-head${collapsed ? ' collapsed' : ''}" data-group="${g}">
+    <span class="group-head-label"><span class="chevron">${collapsed ? '▸' : '▾'}</span>${g}</span>${summaryHtml}
+  </div>`;
+        html += `<div class="group-body"${collapsed ? ' style="display:none"' : ''}>`;
         items.forEach(e=>{
             const hasErr = errors[e.key] || (unknown[e.key] && unknown[e.key].length);
             const formulaToggle = e.op === '=' ? `<span class="formula-toggle" data-key="${e.key}" title="Formel anzeigen">?</span>` : '';
-            const { prefix, suffix } = splitFormat(e.format);
-            const numText = hasErr ? 'Fehler' : prefix + fmt(scope[e.key]);
-            const unitText = hasErr ? '' : suffix;
             html += `<div class="row" data-key="${e.key}">
     <span><span class="dot ${hasErr ? 'err' : 'ok'}"></span><span class="key">${e.label || e.key}</span>${formulaToggle}</span>
-    <span class="val ${hasErr ? 'err' : ''}"><span class="val-num">${numText}</span><span class="val-unit">${unitText}</span></span>
+    ${valueHtml(scope, errors, unknown, e.key, e.format)}
   </div>`;
         });
+        html += `</div>`;
     });
     document.getElementById('out').innerHTML = html || '<div class="row">Keine Einträge erkannt.</div>';
+
+    document.getElementById('out').querySelectorAll('.group-head').forEach(head => {
+        head.addEventListener('click', () => toggleGroup(head));
+    });
 
     document.getElementById('out').querySelectorAll('.formula-toggle').forEach(btn => {
         btn.addEventListener('click', () => toggleFormula(btn.dataset.key, formulas, deps, keyToLabel));
@@ -207,5 +250,5 @@ if(typeof document !== 'undefined'){
 }
 
 if(typeof module !== 'undefined' && module.exports){
-    module.exports = { parseGermanNumber, parseMarkdown, buildFormulas, getDeps, topoSort, getTransitiveDeps, evaluate, fmt, splitFormat, readableFormula, render };
+    module.exports = { parseGermanNumber, parseMarkdown, buildFormulas, getDeps, topoSort, getTransitiveDeps, evaluate, fmt, splitFormat, readableFormula, valueHtml, render };
 }

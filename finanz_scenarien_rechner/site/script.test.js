@@ -14,6 +14,7 @@ const {
     fmt,
     splitFormat,
     readableFormula,
+    valueHtml,
 } = require('./script.js');
 
 describe('parseGermanNumber', () => {
@@ -115,6 +116,30 @@ describe('parseMarkdown', () => {
                 const entries = parseMarkdown(`* ${line}\n  * x: 1`);
                 assert.equal(entries[0].group, group);
             });
+        });
+    });
+
+    describe('Gruppenkopf-Summary ("= key" am Zeilenende)', () => {
+        it('wird als groupSummaries-Eintrag erfasst', () => {
+            const entries = parseMarkdown('* Außenanlagen = flaeche_gesamt\n  * flaeche_gesamt = 1');
+            assert.equal(entries.groupSummaries['Außenanlagen'], 'flaeche_gesamt');
+        });
+
+        it('funktioniert zusammen mit Em-Dash-Beschreibung', () => {
+            const entries = parseMarkdown('* Kostengruppe 200 — Herrichten und Erschließen = summe_kg200\n  * x: 1');
+            assert.equal(entries[0].group, 'Kostengruppe 200');
+            assert.equal(entries.groupSummaries['Kostengruppe 200'], 'summe_kg200');
+        });
+
+        it('ohne "= key" ist der Eintrag null', () => {
+            const entries = parseMarkdown('* Gruppe\n  * x: 1');
+            assert.equal(entries.groupSummaries['Gruppe'], null);
+        });
+
+        it('beeinflusst normale key:wert-Zeilen nicht', () => {
+            const entries = parseMarkdown('* Außenanlagen = flaeche_gesamt\n  * flaeche_gesamt = 1');
+            assert.equal(entries.length, 1);
+            assert.equal(entries[0].key, 'flaeche_gesamt');
         });
     });
 
@@ -245,7 +270,7 @@ describe('evaluate', () => {
 describe('fmt', () => {
     const cases = [
         { name: 'formatiert Zahl im deutschen Format', input: 3271000, expected: '3.271.000' },
-        { name: 'rundet auf maximal 2 Nachkommastellen', input: 3270999.9999999995, expected: '3.271.000' },
+        { name: 'rundet standardmäßig auf maximal 2 Nachkommastellen', input: 3270999.9999999995, expected: '3.271.000' },
         { name: 'NaN wird zu Gedankenstrich', input: NaN, expected: '—' },
         { name: 'Infinity wird zu Gedankenstrich', input: Infinity, expected: '—' },
     ];
@@ -255,27 +280,78 @@ describe('fmt', () => {
             assert.equal(fmt(input), expected);
         });
     });
+
+    describe('mit angegebener Nachkommastellen-Zahl', () => {
+        const precisionCases = [
+            { name: '0 Nachkommastellen rundet auf ganze Zahl', input: 16.5635, decimals: 0, expected: '17' },
+            { name: '4 Nachkommastellen', input: 16.563498, decimals: 4, expected: '16,5635' },
+            { name: 'überflüssige Nachkommastellen werden weiterhin abgeschnitten, nicht aufgefüllt', input: 3, decimals: 4, expected: '3' },
+        ];
+
+        precisionCases.forEach(({ name, input, decimals, expected }) => {
+            it(name, () => {
+                assert.equal(fmt(input, decimals), expected);
+            });
+        });
+    });
 });
 
 describe('splitFormat', () => {
     it('leerer Formatierungsstring liefert leeres Prefix und Suffix', () => {
-        assert.deepEqual(splitFormat(''), { prefix: '', suffix: '' });
+        assert.deepEqual(splitFormat(''), { prefix: '', suffix: '', decimals: null });
     });
 
     it('$x am Anfang liefert nur ein Suffix (typischer Einheiten-Fall)', () => {
-        assert.deepEqual(splitFormat('$x m'), { prefix: '', suffix: ' m' });
+        assert.deepEqual(splitFormat('$x m'), { prefix: '', suffix: ' m', decimals: null });
     });
 
     it('$x am Ende liefert nur ein Prefix', () => {
-        assert.deepEqual(splitFormat('≈ $x'), { prefix: '≈ ', suffix: '' });
+        assert.deepEqual(splitFormat('≈ $x'), { prefix: '≈ ', suffix: '', decimals: null });
     });
 
     it('Text ohne $x wird komplett als Suffix behandelt', () => {
-        assert.deepEqual(splitFormat('kein Platzhalter'), { prefix: '', suffix: 'kein Platzhalter' });
+        assert.deepEqual(splitFormat('kein Platzhalter'), { prefix: '', suffix: 'kein Platzhalter', decimals: null });
     });
 
     it('nutzt bei mehrfachem $x nur das erste Vorkommen als Trennstelle', () => {
-        assert.deepEqual(splitFormat('$x x $x'), { prefix: '', suffix: ' x $x' });
+        assert.deepEqual(splitFormat('$x x $x'), { prefix: '', suffix: ' x $x', decimals: null });
+    });
+
+    describe('Rundungs-Suffix $x.N', () => {
+        it('erkennt die Nachkommastellen-Zahl hinter $x.', () => {
+            assert.deepEqual(splitFormat('$x.4 %'), { prefix: '', suffix: ' %', decimals: 4 });
+        });
+
+        it('funktioniert mit 0 Nachkommastellen', () => {
+            assert.deepEqual(splitFormat('$x.0 Stk.'), { prefix: '', suffix: ' Stk.', decimals: 0 });
+        });
+
+        it('ohne .N bleibt decimals null (Standardpräzision greift später)', () => {
+            assert.deepEqual(splitFormat('$x %'), { prefix: '', suffix: ' %', decimals: null });
+        });
+    });
+});
+
+describe('valueHtml', () => {
+    it('rendert den formatierten Wert in val-num/val-unit', () => {
+        const html = valueHtml({ a: 45000 }, {}, {}, 'a', '$x €');
+        assert.equal(html, '<span class="val "><span class="val-num">45.000</span><span class="val-unit"> €</span></span>');
+    });
+
+    it('zeigt "Fehler" bei bekannter Fehler-Referenz statt eines Werts', () => {
+        const html = valueHtml({ a: NaN }, { a: 'Syntax Error' }, {}, 'a', '$x €');
+        assert.equal(html, '<span class="val err"><span class="val-num">Fehler</span><span class="val-unit"></span></span>');
+    });
+
+    it('zeigt "Fehler" bei unbekannter Referenz', () => {
+        const html = valueHtml({ a: NaN }, {}, { a: ['b'] }, 'a', '');
+        assert.match(html, /class="val err"/);
+        assert.match(html, /val-num">Fehler</);
+    });
+
+    it('ohne Formatierungsstring bleibt val-unit leer', () => {
+        const html = valueHtml({ a: 5 }, {}, {}, 'a', '');
+        assert.equal(html, '<span class="val "><span class="val-num">5</span><span class="val-unit"></span></span>');
     });
 });
 
