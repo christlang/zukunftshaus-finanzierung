@@ -1,0 +1,39 @@
+
+
+== Finanz-Scenarien-Rechner
+
+
+== Eingaben
+
+[source,markdown]
+----
+wäre es nicht möglich über
+
+* Kosten-Gruppe 200
+    * Strom
+        * Wert: 45.000
+        * Beschreibung für diesen Wert
+    * Wasser
+        * Wert: 45.000
+    * Abwasser
+        * Wert: 45.000
+    * Telefon
+        * Wert: 15.000
+    * Erdsonden
+        * Wert: 85.000
+* Summe
+----
+
+
+----
+* Kostengruppe 200 — Herrichten und Erschließen
+  * strom: 45.000 € — Netzanschluss inkl. Hausanschlusskosten
+  * wasser: 45.000 €
+  * abwasser: 45.000 €
+  * telefon: 15.000 €
+  * erdsonden: 85.000 €
+  * summe_kg200 = strom + wasser + abwasser + telefon + erdsonden
+
+* Kostengruppe 300 — Bauwerk, Baukonstruktion
+  * baukosten_gesamt = wohnflaeche * baukosten_m2 * (1 + baunebenkosten_pct/100)
+----
