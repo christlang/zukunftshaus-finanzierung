@@ -12,6 +12,7 @@ const {
     getTransitiveDeps,
     evaluate,
     fmt,
+    splitFormat,
     readableFormula,
 } = require('./script.js');
 
@@ -40,6 +41,7 @@ describe('parseMarkdown', () => {
             assert.equal(entries.length, 1);
             assert.equal(entries[0].key, 'strom');
             assert.equal(entries[0].label, '');
+            assert.equal(entries[0].format, '');
             assert.equal(entries[0].op, ':');
             assert.equal(entries[0].raw, '45.000 €');
             assert.equal(entries[0].desc, '');
@@ -57,6 +59,32 @@ describe('parseMarkdown', () => {
             const entries = parseMarkdown('* Gruppe\n  * gik(Gesamt) = a + b');
             assert.equal(entries[0].op, '=');
             assert.equal(entries[0].raw, 'a + b');
+        });
+    });
+
+    describe('Formatierungsstring in eckigen Klammern', () => {
+        it('wird nach dem Label erkannt', () => {
+            const entries = parseMarkdown('* Gruppe\n  * flaeche(Fläche)[$x m²]: 120');
+            assert.equal(entries[0].label, 'Fläche');
+            assert.equal(entries[0].format, '$x m²');
+            assert.equal(entries[0].raw, '120');
+        });
+
+        it('funktioniert auch ohne Label', () => {
+            const entries = parseMarkdown('* Gruppe\n  * flaeche[$x m²]: 120');
+            assert.equal(entries[0].label, '');
+            assert.equal(entries[0].format, '$x m²');
+        });
+
+        it('ist bei Formeln ebenfalls nutzbar und beeinflusst raw nicht', () => {
+            const entries = parseMarkdown('* Gruppe\n  * gik[$x €] = a + b');
+            assert.equal(entries[0].format, '$x €');
+            assert.equal(entries[0].raw, 'a + b');
+        });
+
+        it('fehlt, bleibt format ein leerer String', () => {
+            const entries = parseMarkdown('* Gruppe\n  * strom: 45.000');
+            assert.equal(entries[0].format, '');
         });
     });
 
@@ -226,6 +254,28 @@ describe('fmt', () => {
         it(name, () => {
             assert.equal(fmt(input), expected);
         });
+    });
+});
+
+describe('splitFormat', () => {
+    it('leerer Formatierungsstring liefert leeres Prefix und Suffix', () => {
+        assert.deepEqual(splitFormat(''), { prefix: '', suffix: '' });
+    });
+
+    it('$x am Anfang liefert nur ein Suffix (typischer Einheiten-Fall)', () => {
+        assert.deepEqual(splitFormat('$x m'), { prefix: '', suffix: ' m' });
+    });
+
+    it('$x am Ende liefert nur ein Prefix', () => {
+        assert.deepEqual(splitFormat('≈ $x'), { prefix: '≈ ', suffix: '' });
+    });
+
+    it('Text ohne $x wird komplett als Suffix behandelt', () => {
+        assert.deepEqual(splitFormat('kein Platzhalter'), { prefix: '', suffix: 'kein Platzhalter' });
+    });
+
+    it('nutzt bei mehrfachem $x nur das erste Vorkommen als Trennstelle', () => {
+        assert.deepEqual(splitFormat('$x x $x'), { prefix: '', suffix: ' x $x' });
     });
 });
 

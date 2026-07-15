@@ -23,8 +23,11 @@ textarea{
 .dot.ok{background:var(--ok);}
 .dot.err{background:var(--err);}
 .key{font-family:var(--mono);}
-.val{font-family:var(--mono);}
+.val{font-family:var(--mono);display:flex;flex-shrink:0;}
 .val.err{color:var(--err);}
+.val-num{width:13ch;text-align:right;white-space:pre;}
+.val-unit{width:4ch;text-align:left;color:var(--text-muted);white-space:pre;}
+.val.err .val-unit{color:var(--err);}
 .formula-toggle{
     display:inline-flex;align-items:center;justify-content:center;margin-left:6px;
     width:15px;height:15px;border-radius:50%;background:var(--border);color:var(--text-muted);

@@ -16,16 +16,16 @@ function parseMarkdown(text){
         const indent = m[1].length;
         const content = m[2].trim();
         if(!content) continue;
-        const kv = content.match(/^([a-zA-Z_][a-zA-Z0-9_]*)(?:\(([^)]*)\))?\s*(:|=)\s*(.+)$/);
+        const kv = content.match(/^([a-zA-Z_][a-zA-Z0-9_]*)(?:\(([^)]*)\))?(?:\[([^\]]*)\])?\s*(:|=)\s*(.+)$/);
         if(kv){
-            const [, key, label, op, rest] = kv;
+            const [, key, label, format, op, rest] = kv;
             let rawVal = rest.trim(), desc = '';
             const sepIdx = rawVal.lastIndexOf(' - ');
             if(sepIdx !== -1){
                 desc = rawVal.slice(sepIdx + 3).trim();
                 rawVal = rawVal.slice(0, sepIdx).trim();
             }
-            entries.push({ key, label: (label||'').trim(), op, raw: rawVal, desc, group: currentGroup, indent });
+            entries.push({ key, label: (label||'').trim(), format: (format||'').trim(), op, raw: rawVal, desc, group: currentGroup, indent });
         } else if(indent === 0){
             currentGroup = content.replace(/—.*/, '').trim();
         }
@@ -97,6 +97,13 @@ function fmt(n){
     return n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 }
 
+function splitFormat(format){
+    if(!format) return { prefix: '', suffix: '' };
+    const idx = format.indexOf('$x');
+    if(idx === -1) return { prefix: '', suffix: format };
+    return { prefix: format.slice(0, idx), suffix: format.slice(idx + 2) };
+}
+
 function autoResize(textarea){
     textarea.style.height = 'auto';
     textarea.style.height = textarea.scrollHeight + 'px';
@@ -165,9 +172,12 @@ function render(){
         items.forEach(e=>{
             const hasErr = errors[e.key] || (unknown[e.key] && unknown[e.key].length);
             const formulaToggle = e.op === '=' ? `<span class="formula-toggle" data-key="${e.key}" title="Formel anzeigen">?</span>` : '';
+            const { prefix, suffix } = splitFormat(e.format);
+            const numText = hasErr ? 'Fehler' : prefix + fmt(scope[e.key]);
+            const unitText = hasErr ? '' : suffix;
             html += `<div class="row" data-key="${e.key}">
     <span><span class="dot ${hasErr ? 'err' : 'ok'}"></span><span class="key">${e.label || e.key}</span>${formulaToggle}</span>
-    <span class="val ${hasErr ? 'err' : ''}">${hasErr ? 'Fehler' : fmt(scope[e.key])}</span>
+    <span class="val ${hasErr ? 'err' : ''}"><span class="val-num">${numText}</span><span class="val-unit">${unitText}</span></span>
   </div>`;
         });
     });
@@ -197,5 +207,5 @@ if(typeof document !== 'undefined'){
 }
 
 if(typeof module !== 'undefined' && module.exports){
-    module.exports = { parseGermanNumber, parseMarkdown, buildFormulas, getDeps, topoSort, getTransitiveDeps, evaluate, fmt, readableFormula, render };
+    module.exports = { parseGermanNumber, parseMarkdown, buildFormulas, getDeps, topoSort, getTransitiveDeps, evaluate, fmt, splitFormat, readableFormula, render };
 }
