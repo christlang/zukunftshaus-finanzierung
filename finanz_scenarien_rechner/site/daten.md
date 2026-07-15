@@ -32,7 +32,7 @@
   * preissteigerung_qng_wert(QNG) = (1 + preissteigerung_qng/100) * preissteigerung_kfw55_zu40_wert
   * preissteigerung_puffer(Mittelwert zu Max-Wert) = (-1 + 753 / 646) * 100
   * preissteigerung_puffer_wert(Mittelwert zu Max-Wert) = (1 + preissteigerung_puffer/100) * preissteigerung_qng_wert
-  * baukosten_gesamt(Baukosten gesamt) = preissteigerung_kfw55_zu40_wert * bgf
+  * baukosten_gesamt(Baukosten gesamt) = preissteigerung_qng_wert * bgf
 
 
 
@@ -90,7 +90,7 @@
 
 
 * Summen
-  * gik(Gesamtinvestitionskosten) = summe_kg200 + baukosten_gesamt
+  * gik(Gesamtinvestitionskosten) = summe_kg200 + baukosten_gesamt + projektsteuerung_kosten + stellplatz_kosten + bauantrag + flaeche_gesamt + nebenkosten_summe
 
 
 

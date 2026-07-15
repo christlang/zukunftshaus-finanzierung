@@ -9,8 +9,10 @@ const {
     buildFormulas,
     getDeps,
     topoSort,
+    getTransitiveDeps,
     evaluate,
     fmt,
+    readableFormula,
 } = require('./script.js');
 
 describe('parseGermanNumber', () => {
@@ -152,6 +154,38 @@ describe('topoSort', () => {
         assert.equal(sorted.length, 2);
         assert.deepEqual(unknown, {});
         assert.deepEqual(cycles, []);
+    });
+});
+
+describe('getTransitiveDeps', () => {
+    it('liefert nur direkte Abhängigkeiten, wenn keine Kette besteht', () => {
+        const { deps } = topoSort({ a: '1', b: '2', c: 'a + b' });
+        assert.deepEqual([...getTransitiveDeps('c', deps)].sort(), ['a', 'b']);
+    });
+
+    it('läuft transitiv durch mehrstufige Ketten', () => {
+        const { deps } = topoSort({ a: '1', b: 'a + 1', c: 'b + 1' });
+        assert.deepEqual([...getTransitiveDeps('c', deps)].sort(), ['a', 'b']);
+    });
+
+    it('Wert ohne Abhängigkeiten liefert leere Menge', () => {
+        const { deps } = topoSort({ a: '1' });
+        assert.deepEqual([...getTransitiveDeps('a', deps)], []);
+    });
+});
+
+describe('readableFormula', () => {
+    it('ersetzt bekannte Bezeichner durch klickbare Labels', () => {
+        const result = readableFormula('strom + wasser', { strom: 'Stromanschluss', wasser: 'Wasseranschluss' });
+        assert.equal(
+            result,
+            '<span class="formula-ref" data-key="strom">Stromanschluss</span> + <span class="formula-ref" data-key="wasser">Wasseranschluss</span>'
+        );
+    });
+
+    it('lässt unbekannte Bezeichner unverändert (kein Link)', () => {
+        const result = readableFormula('a + b', { a: 'A' });
+        assert.equal(result, '<span class="formula-ref" data-key="a">A</span> + b');
     });
 });
 

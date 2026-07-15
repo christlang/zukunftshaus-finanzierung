@@ -66,6 +66,18 @@ function topoSort(formulas){
     return { sorted, deps, unknown, cycles };
 }
 
+function getTransitiveDeps(key, deps){
+    const seen = new Set();
+    const stack = [...(deps[key] || [])];
+    while(stack.length){
+        const k = stack.pop();
+        if(seen.has(k)) continue;
+        seen.add(k);
+        (deps[k] || []).forEach(d => stack.push(d));
+    }
+    return seen;
+}
+
 function evaluate(formulas, order){
     const scope = {}, errors = {};
     order.forEach(k=>{
@@ -90,14 +102,59 @@ function autoResize(textarea){
     textarea.style.height = textarea.scrollHeight + 'px';
 }
 
+function readableFormula(expr, keyToLabel){
+    return expr.replace(/[a-zA-Z_][a-zA-Z0-9_]*/g, tok => {
+        if(Object.prototype.hasOwnProperty.call(keyToLabel, tok)){
+            return `<span class="formula-ref" data-key="${tok}">${keyToLabel[tok]}</span>`;
+        }
+        return tok;
+    });
+}
+
+function scrollToRow(key){
+    const row = document.querySelector(`.row[data-key="${key}"]`);
+    if(!row) return;
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row.classList.add('flash');
+    setTimeout(() => row.classList.remove('flash'), 1000);
+}
+
+function toggleFormula(key, formulas, deps, keyToLabel){
+    const out = document.getElementById('out');
+    const alreadyOpen = out.querySelector(`.formula-box[data-for="${key}"]`);
+    out.querySelectorAll('.formula-box').forEach(b => b.remove());
+    out.querySelectorAll('.row.highlight-direct, .row.highlight-indirect, .row.highlight-target').forEach(r =>
+        r.classList.remove('highlight-direct', 'highlight-indirect', 'highlight-target'));
+    if(alreadyOpen) return;
+
+    const direct = new Set(deps[key] || []);
+    getTransitiveDeps(key, deps).forEach(k => {
+        const row = out.querySelector(`.row[data-key="${k}"]`);
+        if(row) row.classList.add(direct.has(k) ? 'highlight-direct' : 'highlight-indirect');
+    });
+
+    const targetRow = out.querySelector(`.row[data-key="${key}"]`);
+    if(targetRow){
+        targetRow.classList.add('highlight-target');
+        targetRow.insertAdjacentHTML('afterend',
+            `<div class="formula-box" data-for="${key}">Formel: ${readableFormula(formulas[key], keyToLabel)}</div>`);
+        targetRow.nextElementSibling.querySelectorAll('.formula-ref').forEach(ref => {
+            ref.addEventListener('click', () => scrollToRow(ref.dataset.key));
+        });
+    }
+}
+
 function render(){
     const textarea = document.getElementById('md-in');
     autoResize(textarea);
     const text = textarea.value;
     const entries = parseMarkdown(text);
     const formulas = buildFormulas(entries);
-    const { sorted, unknown, cycles } = topoSort(formulas);
+    const { sorted, deps, unknown, cycles } = topoSort(formulas);
     const { scope, errors } = evaluate(formulas, sorted);
+
+    const keyToLabel = {};
+    entries.forEach(e => { keyToLabel[e.key] = e.label || e.key; });
 
     const groups = {};
     entries.forEach(e => { (groups[e.group || '—'] ||= []).push(e); });
@@ -107,13 +164,18 @@ function render(){
         html += `<div class="group-head">${g}</div>`;
         items.forEach(e=>{
             const hasErr = errors[e.key] || (unknown[e.key] && unknown[e.key].length);
-            html += `<div class="row">
-    <span><span class="dot ${hasErr ? 'err' : 'ok'}"></span><span class="key">${e.label || e.key}</span></span>
+            const formulaToggle = e.op === '=' ? `<span class="formula-toggle" data-key="${e.key}" title="Formel anzeigen">?</span>` : '';
+            html += `<div class="row" data-key="${e.key}">
+    <span><span class="dot ${hasErr ? 'err' : 'ok'}"></span><span class="key">${e.label || e.key}</span>${formulaToggle}</span>
     <span class="val ${hasErr ? 'err' : ''}">${hasErr ? 'Fehler' : fmt(scope[e.key])}</span>
   </div>`;
         });
     });
     document.getElementById('out').innerHTML = html || '<div class="row">Keine Einträge erkannt.</div>';
+
+    document.getElementById('out').querySelectorAll('.formula-toggle').forEach(btn => {
+        btn.addEventListener('click', () => toggleFormula(btn.dataset.key, formulas, deps, keyToLabel));
+    });
 
     const errList = [];
     Object.entries(unknown).forEach(([k, u]) => errList.push(`${k}: unbekannte Referenz ${u.join(', ')}`));
@@ -135,5 +197,5 @@ if(typeof document !== 'undefined'){
 }
 
 if(typeof module !== 'undefined' && module.exports){
-    module.exports = { parseGermanNumber, parseMarkdown, buildFormulas, getDeps, topoSort, evaluate, fmt, render };
+    module.exports = { parseGermanNumber, parseMarkdown, buildFormulas, getDeps, topoSort, getTransitiveDeps, evaluate, fmt, readableFormula, render };
 }

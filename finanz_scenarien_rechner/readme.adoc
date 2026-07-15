@@ -44,4 +44,5 @@ wäre es nicht möglich über
 * [ ] Formatierung mit Formelzeichen ermöglichen '$x %', '$x €'
 * [ ] Einzelne Posten mit häkcen oder nicht in Formel einbeziehen oder nicht
 * [ ] Vergleich von Optionen ermöglichen (mit Diff / Steigerung je Zelle)
+* [ ] ich möchte mit Überschriften Bereiche definieren die Einklappbar sind z.B. Kosten, Finanzen
 * [ ] wie kann ich reine Kommentare im Markdown machen? (ganze Zeile, in Zeile)
