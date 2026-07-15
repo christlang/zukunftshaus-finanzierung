@@ -37,3 +37,6 @@ wäre es nicht möglich über
 * Kostengruppe 300 — Bauwerk, Baukonstruktion
   * baukosten_gesamt = wohnflaeche * baukosten_m2 * (1 + baunebenkosten_pct/100)
 ----
+
+* [ ] wie kann ich reine Kommentare im Markdown machen? (ganze Zeile, in Zeile)
+* [ ] tests für das script.js schreiben die mit reinem node ohne Abhängigkeit funktionieren

@@ -16,10 +16,16 @@ function parseMarkdown(text){
         const indent = m[1].length;
         const content = m[2].trim();
         if(!content) continue;
-        const kv = content.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*(:|=)\s*([^—]+?)(?:\s*—\s*(.*))?$/);
+        const kv = content.match(/^([a-zA-Z_][a-zA-Z0-9_]*)(?:\(([^)]*)\))?\s*(:|=)\s*(.+)$/);
         if(kv){
-            const [, key, op, rawVal, desc] = kv;
-            entries.push({ key, op, raw: rawVal.trim(), desc: (desc||'').trim(), group: currentGroup, indent });
+            const [, key, label, op, rest] = kv;
+            let rawVal = rest.trim(), desc = '';
+            const sepIdx = rawVal.lastIndexOf(' - ');
+            if(sepIdx !== -1){
+                desc = rawVal.slice(sepIdx + 3).trim();
+                rawVal = rawVal.slice(0, sepIdx).trim();
+            }
+            entries.push({ key, label: (label||'').trim(), op, raw: rawVal, desc, group: currentGroup, indent });
         } else if(indent === 0){
             currentGroup = content.replace(/—.*/, '').trim();
         }
@@ -95,7 +101,7 @@ function render(){
         items.forEach(e=>{
             const hasErr = errors[e.key] || (unknown[e.key] && unknown[e.key].length);
             html += `<div class="row">
-    <span><span class="dot ${hasErr ? 'err' : 'ok'}"></span><span class="key">${e.key}</span></span>
+    <span><span class="dot ${hasErr ? 'err' : 'ok'}"></span><span class="key">${e.label || e.key}</span></span>
     <span class="val ${hasErr ? 'err' : ''}">${hasErr ? 'Fehler' : fmt(scope[e.key])}</span>
   </div>`;
         });
