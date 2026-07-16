@@ -1,7 +1,9 @@
+
 * Basis-Angaben
   * bgf(Brutto-Geschoss-Fläche)[$x m²]: 3.013
   * wohnflaeche(Wohnfläche)[$x m²]: 2.023
 
+# Baukosten = gik
 
 * Kostengruppe 100 - Grundstückskosten = nothing_100
   * nothing_100(Erbpacht zählt nicht)[$x €]: 0 €

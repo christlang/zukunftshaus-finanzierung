@@ -143,6 +143,51 @@ describe('parseMarkdown', () => {
         });
     });
 
+    describe('Sektionen ("# Überschrift = key")', () => {
+        it('ordnet nachfolgende Gruppen der Sektion zu', () => {
+            const md = '# Baukosten = gik\n* Kostengruppe 200\n  * x: 1';
+            const entries = parseMarkdown(md);
+            assert.equal(entries.groupSections['Kostengruppe 200'], 'Baukosten');
+        });
+
+        it('erfasst die Sektions-Summary ("= key")', () => {
+            const md = '# Baukosten = gik\n* Kostengruppe 200\n  * x: 1';
+            const entries = parseMarkdown(md);
+            assert.equal(entries.sectionSummaries['Baukosten'], 'gik');
+        });
+
+        it('ohne "= key" ist die Sektions-Summary null', () => {
+            const entries = parseMarkdown('# Baukosten\n* Kostengruppe 200\n  * x: 1');
+            assert.equal(entries.sectionSummaries['Baukosten'], null);
+        });
+
+        it('mehrere Gruppen unter derselben Sektion werden alle zugeordnet', () => {
+            const md = '# Baukosten = gik\n* A\n  * x: 1\n* B\n  * y: 2';
+            const entries = parseMarkdown(md);
+            assert.equal(entries.groupSections['A'], 'Baukosten');
+            assert.equal(entries.groupSections['B'], 'Baukosten');
+        });
+
+        it('eine neue Sektion beendet die Zuordnung zur vorigen', () => {
+            const md = '# Baukosten = gik\n* A\n  * x: 1\n# Finanzen\n* B\n  * y: 2';
+            const entries = parseMarkdown(md);
+            assert.equal(entries.groupSections['A'], 'Baukosten');
+            assert.equal(entries.groupSections['B'], 'Finanzen');
+        });
+
+        it('Gruppen ohne vorherige Sektion bleiben ohne Zuordnung', () => {
+            const md = '* A\n  * x: 1';
+            const entries = parseMarkdown(md);
+            assert.equal(entries.groupSections['A'], '');
+        });
+
+        it('beeinflusst normale key:wert-Zeilen nicht', () => {
+            const entries = parseMarkdown('# Baukosten = gik\n* A\n  * x: 1');
+            assert.equal(entries.length, 1);
+            assert.equal(entries[0].key, 'x');
+        });
+    });
+
     describe('Eingabe-Robustheit', () => {
         const cases = [
             { name: 'Zeilen ohne Listenzeichen werden ignoriert', md: 'kein Listeneintrag\nstrom: 1', length: 0 },

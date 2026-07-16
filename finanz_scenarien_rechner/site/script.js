@@ -6,12 +6,34 @@ function parseGermanNumber(str){
     return parseFloat(s);
 }
 
+function parseHeading(content){
+    let headerContent = content;
+    let summaryKey = null;
+    const sumMatch = headerContent.match(/\s*=\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*$/);
+    if(sumMatch){
+        summaryKey = sumMatch[1];
+        headerContent = headerContent.slice(0, sumMatch.index);
+    }
+    const name = headerContent.replace(/—.*/, '').trim();
+    return { name, summaryKey };
+}
+
 function parseMarkdown(text){
     const lines = text.split('\n');
     const entries = [];
     const groupSummaries = {};
+    const sectionSummaries = {};
+    const groupSections = {};
     let currentGroup = '';
+    let currentSection = '';
     for(const line of lines){
+        const heading = line.match(/^#\s+(.*)$/);
+        if(heading){
+            const { name, summaryKey } = parseHeading(heading[1].trim());
+            currentSection = name;
+            sectionSummaries[currentSection] = summaryKey;
+            continue;
+        }
         const m = line.match(/^(\s*)[*-]\s+(.*)$/);
         if(!m) continue;
         const indent = m[1].length;
@@ -28,18 +50,15 @@ function parseMarkdown(text){
             }
             entries.push({ key, label: (label||'').trim(), format: (format||'').trim(), op, raw: rawVal, desc, group: currentGroup, indent });
         } else if(indent === 0){
-            let headerContent = content;
-            let summaryKey = null;
-            const sumMatch = headerContent.match(/\s*=\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*$/);
-            if(sumMatch){
-                summaryKey = sumMatch[1];
-                headerContent = headerContent.slice(0, sumMatch.index);
-            }
-            currentGroup = headerContent.replace(/—.*/, '').trim();
+            const { name, summaryKey } = parseHeading(content);
+            currentGroup = name;
             groupSummaries[currentGroup] = summaryKey;
+            groupSections[currentGroup] = currentSection;
         }
     }
     entries.groupSummaries = groupSummaries;
+    entries.sectionSummaries = sectionSummaries;
+    entries.groupSections = groupSections;
     return entries;
 }
 
@@ -175,13 +194,19 @@ function valueHtml(scope, errors, unknown, key, format){
 
 const collapsedGroups = new Set();
 
-function toggleGroup(head){
-    const g = head.dataset.group;
-    const collapsed = !collapsedGroups.has(g);
-    if(collapsed) collapsedGroups.add(g); else collapsedGroups.delete(g);
+function toggleCollapse(head){
+    const key = head.dataset.key;
+    const collapsed = !collapsedGroups.has(key);
+    if(collapsed) collapsedGroups.add(key); else collapsedGroups.delete(key);
     head.classList.toggle('collapsed', collapsed);
     head.querySelector('.chevron').textContent = collapsed ? '▸' : '▾';
     head.nextElementSibling.style.display = collapsed ? 'none' : '';
+}
+
+function headHtml(className, key, label, collapsed, summaryHtml){
+    return `<div class="${className}${collapsed ? ' collapsed' : ''}" data-key="${key}">
+    <span class="${className}-label"><span class="chevron">${collapsed ? '▸' : '▾'}</span>${label}</span>${summaryHtml}
+  </div>`;
 }
 
 function render(){
@@ -199,31 +224,53 @@ function render(){
     const groups = {};
     entries.forEach(e => { (groups[e.group || '—'] ||= []).push(e); });
     const groupSummaries = entries.groupSummaries || {};
+    const groupSections = entries.groupSections || {};
+    const sectionSummaries = entries.sectionSummaries || {};
 
-    let html = '';
-    Object.entries(groups).forEach(([g, items])=>{
-        const collapsed = collapsedGroups.has(g);
-        const summaryKey = groupSummaries[g];
-        const summaryEntry = summaryKey ? entries.find(e => e.key === summaryKey) : null;
-        const summaryHtml = summaryKey ? valueHtml(scope, errors, unknown, summaryKey, summaryEntry ? summaryEntry.format : '') : '';
-        html += `<div class="group-head${collapsed ? ' collapsed' : ''}" data-group="${g}">
-    <span class="group-head-label"><span class="chevron">${collapsed ? '▸' : '▾'}</span>${g}</span>${summaryHtml}
-  </div>`;
-        html += `<div class="group-body"${collapsed ? ' style="display:none"' : ''}>`;
-        items.forEach(e=>{
+    const sectionOrder = [];
+    const sectionGroups = {};
+    Object.keys(groups).forEach(g => {
+        const sec = groupSections[g] || '';
+        if(!(sec in sectionGroups)){ sectionGroups[sec] = []; sectionOrder.push(sec); }
+        sectionGroups[sec].push(g);
+    });
+
+    function summaryHtmlFor(summaryKey){
+        if(!summaryKey) return '';
+        const summaryEntry = entries.find(e => e.key === summaryKey);
+        return valueHtml(scope, errors, unknown, summaryKey, summaryEntry ? summaryEntry.format : '');
+    }
+
+    function groupHtml(g){
+        const collapsed = collapsedGroups.has('group:' + g);
+        let out = headHtml('group-head', 'group:' + g, g, collapsed, summaryHtmlFor(groupSummaries[g]));
+        out += `<div class="group-body"${collapsed ? ' style="display:none"' : ''}>`;
+        groups[g].forEach(e=>{
             const hasErr = errors[e.key] || (unknown[e.key] && unknown[e.key].length);
             const formulaToggle = e.op === '=' ? `<span class="formula-toggle" data-key="${e.key}" title="Formel anzeigen">?</span>` : '';
-            html += `<div class="row" data-key="${e.key}">
+            out += `<div class="row" data-key="${e.key}">
     <span><span class="dot ${hasErr ? 'err' : 'ok'}"></span><span class="key">${e.label || e.key}</span>${formulaToggle}</span>
     ${valueHtml(scope, errors, unknown, e.key, e.format)}
   </div>`;
         });
-        html += `</div>`;
+        out += `</div>`;
+        return out;
+    }
+
+    let html = '';
+    sectionOrder.forEach(sec => {
+        if(sec){
+            const collapsed = collapsedGroups.has('section:' + sec);
+            html += headHtml('section-head', 'section:' + sec, sec, collapsed, summaryHtmlFor(sectionSummaries[sec]));
+            html += `<div class="section-body"${collapsed ? ' style="display:none"' : ''}>`;
+        }
+        sectionGroups[sec].forEach(g => { html += groupHtml(g); });
+        if(sec) html += `</div>`;
     });
     document.getElementById('out').innerHTML = html || '<div class="row">Keine Einträge erkannt.</div>';
 
-    document.getElementById('out').querySelectorAll('.group-head').forEach(head => {
-        head.addEventListener('click', () => toggleGroup(head));
+    document.getElementById('out').querySelectorAll('.group-head, .section-head').forEach(head => {
+        head.addEventListener('click', () => toggleCollapse(head));
     });
 
     document.getElementById('out').querySelectorAll('.formula-toggle').forEach(btn => {
