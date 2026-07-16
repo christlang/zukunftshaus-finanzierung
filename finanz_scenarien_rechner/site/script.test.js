@@ -22,6 +22,7 @@ describe('parseGermanNumber', () => {
         { name: 'Tausenderpunkt ohne Dezimalstelle', input: '45.000', expected: 45000 },
         { name: 'Tausenderpunkt mit Komma-Dezimalstelle', input: '1.490,72', expected: 1490.72 },
         { name: 'nur Komma als Dezimaltrennzeichen', input: '15,5', expected: 15.5 },
+        { name: 'null und nur Komma als Dezimaltrennzeichen', input: '0,5', expected: 0.5 },
         { name: 'ganze Zahl ohne Trennzeichen', input: '15', expected: 15 },
         { name: 'ignoriert Währungssymbol und Leerzeichen', input: '45.000 €', expected: 45000 },
         { name: 'mehrere Tausenderpunkte', input: '1.516.602', expected: 1516602 },
@@ -121,8 +122,8 @@ describe('parseMarkdown', () => {
 
     describe('Gruppenkopf-Summary ("= key" am Zeilenende)', () => {
         it('wird als groupSummaries-Eintrag erfasst', () => {
-            const entries = parseMarkdown('* Außenanlagen = flaeche_gesamt\n  * flaeche_gesamt = 1');
-            assert.equal(entries.groupSummaries['Außenanlagen'], 'flaeche_gesamt');
+            const entries = parseMarkdown('* Außenanlagen -  = flaeche_gesamt\n  * flaeche_gesamt = 1');
+            assert.equal(entries.groupSummaries['Außenanlagen -'], 'flaeche_gesamt');
         });
 
         it('funktioniert zusammen mit Em-Dash-Beschreibung', () => {
@@ -137,9 +138,16 @@ describe('parseMarkdown', () => {
         });
 
         it('beeinflusst normale key:wert-Zeilen nicht', () => {
-            const entries = parseMarkdown('* Außenanlagen = flaeche_gesamt\n  * flaeche_gesamt = 1');
+            const entries = parseMarkdown('* Außenanlagen -  = flaeche_gesamt\n  * flaeche_gesamt = 1');
             assert.equal(entries.length, 1);
             assert.equal(entries[0].key, 'flaeche_gesamt');
+        });
+
+        it('ein einzelnes Wort ohne Trennzeichen ("Wort = key") wird als Formel-Eintrag gelesen, nicht als Kopf', () => {
+            const entries = parseMarkdown('* Außenanlagen = flaeche_gesamt');
+            assert.deepEqual(entries.groupSummaries, {});
+            assert.equal(entries.length, 1);
+            assert.equal(entries[0].key, 'Außenanlagen');
         });
     });
 
@@ -198,6 +206,23 @@ describe('parseMarkdown', () => {
             it(name, () => {
                 assert.equal(parseMarkdown(md).length, length);
             });
+        });
+    });
+
+    describe('Umlaute im Schlüssel', () => {
+        it('ein unverklammerter Schlüssel mit Umlaut wird trotzdem erkannt', () => {
+            const entries = parseMarkdown('* Gruppe\n  * Prüfstatiker[$x.0 €]: 1000');
+            assert.equal(entries.length, 1);
+            assert.equal(entries[0].key, 'Prüfstatiker');
+        });
+
+        it('ein Umlaut-Schlüssel wird auch als Formel-Referenz erkannt', () => {
+            const md = '* Gruppe\n  * Prüfstatiker[$x.0 €]: 1000\n  * summe = Prüfstatiker * 2';
+            const entries = parseMarkdown(md);
+            const formulas = buildFormulas(entries);
+            const { sorted } = topoSort(formulas);
+            const { scope } = evaluate(formulas, sorted);
+            assert.equal(scope.summe, 2000);
         });
     });
 });
@@ -409,6 +434,9 @@ describe('Zusammenspiel', () => {
             '  * summe = strom + wasser',
             '* Summen',
             '  * gik = summe',
+            '* Problem',
+            '   * problem_test = 4 * 0,75',
+
         ].join('\n');
 
         const entries = parseMarkdown(md);
@@ -416,11 +444,13 @@ describe('Zusammenspiel', () => {
         const { sorted, unknown, cycles } = topoSort(formulas);
         const { scope, errors } = evaluate(formulas, sorted);
 
+        assert.deepEqual(sorted, ['strom', 'wasser', 'summe', 'gik', 'problem_test']);
         assert.deepEqual(unknown, {});
         assert.deepEqual(cycles, []);
         assert.deepEqual(errors, {});
         assert.equal(scope.summe, 90000);
         assert.equal(scope.gik, 90000);
+        assert.equal(scope.problem_test, 3);
     });
 
     it('reale daten.md lässt sich ohne Absturz parsen', () => {

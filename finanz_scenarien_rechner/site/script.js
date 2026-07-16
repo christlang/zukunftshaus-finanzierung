@@ -9,7 +9,7 @@ function parseGermanNumber(str){
 function parseHeading(content){
     let headerContent = content;
     let summaryKey = null;
-    const sumMatch = headerContent.match(/\s*=\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*$/);
+    const sumMatch = headerContent.match(/\s*=\s*([\p{L}_][\p{L}\p{N}_]*)\s*$/u);
     if(sumMatch){
         summaryKey = sumMatch[1];
         headerContent = headerContent.slice(0, sumMatch.index);
@@ -39,7 +39,7 @@ function parseMarkdown(text){
         const indent = m[1].length;
         const content = m[2].trim();
         if(!content) continue;
-        const kv = content.match(/^([a-zA-Z_][a-zA-Z0-9_]*)(?:\(([^)]*)\))?(?:\[([^\]]*)\])?\s*(:|=)\s*(.+)$/);
+        const kv = content.match(/^([\p{L}_][\p{L}\p{N}_]*)(?:\(([^)]*)\))?(?:\[([^\]]*)\])?\s*(:|=)\s*(.+)$/u);
         if(kv){
             const [, key, label, format, op, rest] = kv;
             let rawVal = rest.trim(), desc = '';
@@ -64,12 +64,14 @@ function parseMarkdown(text){
 
 function buildFormulas(entries){
     const formulas = {};
-    entries.forEach(e => { formulas[e.key] = e.op === ':' ? String(parseGermanNumber(e.raw)) : e.raw; });
+    entries.forEach(e => {
+        formulas[e.key] = e.op === ':' ? String(parseGermanNumber(e.raw)) : e.raw.replace(/(\d),(?=\d)/g, '$1.');
+    });
     return formulas;
 }
 
 function getDeps(expr, knownKeys){
-    const tokens = expr.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
+    const tokens = expr.match(/[\p{L}_][\p{L}\p{N}_]*/gu) || [];
     return [...new Set(tokens)].filter(t => knownKeys.includes(t));
 }
 
@@ -78,7 +80,7 @@ function topoSort(formulas){
     const deps = {}, unknown = {};
     keys.forEach(k=>{
         deps[k] = getDeps(formulas[k], keys);
-        const allTokens = formulas[k].match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
+        const allTokens = formulas[k].match(/[\p{L}_][\p{L}\p{N}_]*/gu) || [];
         const unk = allTokens.filter(t => !keys.includes(t));
         if(unk.length) unknown[k] = unk;
     });
@@ -143,7 +145,7 @@ function autoResize(textarea){
 }
 
 function readableFormula(expr, keyToLabel){
-    return expr.replace(/[a-zA-Z_][a-zA-Z0-9_]*/g, tok => {
+    return expr.replace(/[\p{L}_][\p{L}\p{N}_]*/gu, tok => {
         if(Object.prototype.hasOwnProperty.call(keyToLabel, tok)){
             return `<span class="formula-ref" data-key="${tok}">${keyToLabel[tok]}</span>`;
         }
